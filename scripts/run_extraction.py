@@ -36,6 +36,7 @@ from docintel.obs import setup_tracing  # noqa: E402
 from docintel.schema import TARGET_FIELDS, FieldType  # noqa: E402
 from docintel.schema.extraction import extraction_model  # noqa: E402
 from docintel.store import Database  # noqa: E402
+from docintel.validate import GroundingMode, Validator  # noqa: E402
 
 _RESULTS = Path(__file__).resolve().parents[1] / "docs" / "results.md"
 _RUNS_MARKER = "<!-- New run blocks are inserted directly below this line. -->"
@@ -116,6 +117,12 @@ def main() -> int:
     ap.add_argument("--no-cache", action="store_true", help="Bypass the response cache (real providers).")
     ap.add_argument("--no-db", action="store_true", help="Skip DuckDB persistence.")
     ap.add_argument("--no-results", action="store_true", help="Skip updating docs/results.md.")
+    ap.add_argument(
+        "--grounding",
+        default="off",
+        choices=["off", "flag", "enforce"],
+        help="Layer-3 grounding: off (baseline), flag (report only), enforce (drop ungrounded positives).",
+    )
     ap.add_argument("--notes", default="", help="Free-text note stored with the run.")
     args = ap.parse_args()
 
@@ -151,7 +158,8 @@ def main() -> int:
 
     cache = ResponseCache(settings.cache_dir) if use_cache else None
     tracer = setup_tracing(settings.phoenix_endpoint, settings.tracing_enabled)
-    extractor = Extractor(provider, cache=cache, tracer=tracer)
+    validator = Validator(GroundingMode(args.grounding))
+    extractor = Extractor(provider, cache=cache, tracer=tracer, validator=validator)
 
     print(f"Running {args.provider} ({provider.model}) on {len(contracts)} contracts from '{args.split}'...")
 
@@ -166,9 +174,11 @@ def main() -> int:
     config_hash = _config_hash(args.provider, provider.model, settings)
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     label = provider.model if args.provider != "mock" else f"mock-{args.mock_mode}"
-    run_id = f"{args.provider}-{label}-{args.split}-{stamp}"
+    grounding_tag = f"-g-{args.grounding}" if args.grounding != "off" else ""
+    run_id = f"{args.provider}-{label}-{args.split}{grounding_tag}-{stamp}"
 
     o = report.overall
+    v = run.validation
     print("\n" + "=" * 70)
     print(f"Run: {run_id}")
     print(
@@ -179,6 +189,11 @@ def main() -> int:
         f"cost ${run.total_cost_usd:.4f}  (${run.cost_per_contract:.4f}/contract)  "
         f"latency {run.total_latency_s:.1f}s  cache-hits {run.n_cached}/{len(run.calls)}"
     )
+    if v.mode != "off":
+        print(
+            f"grounding [{v.mode}]  present-checked {v.n_present_checked}  "
+            f"ungrounded {v.n_ungrounded}  suppressed {v.n_suppressed}"
+        )
     print("=" * 70)
     print(report.to_markdown())
 
@@ -210,6 +225,12 @@ def main() -> int:
     write_results = not args.no_results and args.provider != "mock"
     if write_results:
         tag = "real provider"
+        grounding_line = (
+            f"\n- grounding **{v.mode}** · present-checked {v.n_present_checked} · "
+            f"ungrounded {v.n_ungrounded} · suppressed {v.n_suppressed}"
+            if v.mode != "off"
+            else ""
+        )
         header = (
             f"**{args.provider}** · `{provider.model}` · split **{args.split}** "
             f"({run.n_contracts} contracts) · {tag}\n\n"
@@ -217,7 +238,7 @@ def main() -> int:
             f"macro-P {o.macro_precision:.3f} · macro-R {o.macro_recall:.3f}\n"
             f"- mean hallucination rate {o.mean_hallucination_rate:.1%} · "
             f"cost ${run.total_cost_usd:.4f} (${run.cost_per_contract:.4f}/contract) · "
-            f"config `{config_hash}`"
+            f"config `{config_hash}`{grounding_line}"
         )
         _update_results(_run_block(run_id, header, report.to_markdown()))
         print(f"Updated {_RESULTS}")

@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 
 from docintel.eval.prediction import ContractPrediction
 from docintel.extract.extractor import Extractor
+from docintel.validate.validator import ValidationStats
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +35,7 @@ class RunResult:
 
     predictions: dict[str, ContractPrediction] = field(default_factory=dict)
     calls: list[CallRecord] = field(default_factory=list)
+    validation: ValidationStats = field(default_factory=ValidationStats)
 
     @property
     def total_cost_usd(self) -> float:
@@ -63,6 +65,7 @@ def run_split(
 ) -> RunResult:
     """Extract every (contract_id, text). ``on_progress(i, contract_id, record)`` fires after each."""
     run = RunResult()
+    run.validation.mode = extractor.validator.mode.value
     for i, (contract_id, text) in enumerate(contracts):
         outcome = extractor.extract(contract_id, text)
         r = outcome.result
@@ -78,6 +81,8 @@ def run_split(
         )
         run.predictions[contract_id] = outcome.prediction
         run.calls.append(record)
+        for verdict in outcome.verdicts:
+            run.validation.add(verdict)
         if on_progress is not None:
             on_progress(i, contract_id, record)
     return run

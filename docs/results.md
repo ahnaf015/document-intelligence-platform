@@ -23,6 +23,51 @@ per-field precision/recall/F1 table from the scorer.
 
 <!-- RUNS -->
 <!-- New run blocks are inserted directly below this line. -->
+### openai-gpt-4o-mini-dev-g-enforce-20261221-215929
+
+**openai** · `gpt-4o-mini` · split **dev** (50 contracts) · real provider
+
+- macro-F1 **0.650** (95% CI 0.590–0.733) · macro-P 0.735 · macro-R 0.629
+- mean hallucination rate 14.2% · cost $0.1309 ($0.0026/contract) · config `3b529b2480f6`
+- grounding **enforce** · present-checked 404 · ungrounded 11 · suppressed 11
+
+## Overall
+
+- **macro-F1**: 0.650 (95% CI 0.590–0.733) · macro-P 0.735 · macro-R 0.629
+- micro-F1 0.740 · mean hallucination rate 14.2%
+
+## By field type
+
+| Type | fields | macro-P | macro-R | macro-F1 (95% CI) | mean halluc. |
+|---|--:|--:|--:|--:|--:|
+| entity | 2 | 0.65 | 0.65 | 0.65 (0.56–0.74) | 0% |
+| date | 3 | 0.72 | 0.80 | 0.75 (0.66–0.84) | 46% |
+| duration | 2 | 0.58 | 0.89 | 0.70 (0.51–0.85) | 22% |
+| categorical | 1 | 0.87 | 0.93 | 0.90 (0.80–0.97) | 38% |
+| clause_presence | 8 | 0.78 | 0.46 | 0.57 (0.47–0.74) | 1% |
+
+## By field
+
+| Field | type | support | P | R | F1 (95% CI) | halluc. | evid. overlap |
+|---|---|--:|--:|--:|--:|--:|--:|
+| Parties | entity | 50 | 0.48 | 0.48 | 0.48 (0.34–0.62) | 0% | 0.31 |
+| Document Name | entity | 50 | 0.82 | 0.82 | 0.82 (0.70–0.92) | 0% | 0.82 |
+| Agreement Date | date | 47 | 0.88 | 0.89 | 0.88 (0.79–0.96) | 33% | 0.53 |
+| Effective Date | date | 36 | 0.66 | 0.86 | 0.75 (0.62–0.85) | 79% | 0.39 |
+| Expiration Date | date | 30 | 0.63 | 0.63 | 0.63 (0.46–0.78) | 25% | 0.44 |
+| Renewal Term | duration | 16 | 0.64 | 0.88 | 0.74 (0.54–0.89) | 21% | 0.35 |
+| Notice Period to Terminate Renewal | duration | 11 | 0.53 | 0.91 | 0.67 (0.42–0.85) | 23% | 0.44 |
+| Governing Law | categorical | 42 | 0.87 | 0.93 | 0.90 (0.80–0.97) | 38% | 0.60 |
+| Anti-Assignment | clause_presence | 38 | 1.00 | 0.71 | 0.83 (0.72–0.92) | 0% | 0.60 |
+| Cap on Liability | clause_presence | 26 | 1.00 | 0.73 | 0.84 (0.71–0.95) | 0% | 0.49 |
+| Uncapped Liability | clause_presence | 13 | 0.67 | 0.15 | 0.25 (0.00–0.55) | 3% | 0.17 |
+| Audit Rights | clause_presence | 22 | 1.00 | 0.77 | 0.87 (0.75–0.97) | 0% | 0.41 |
+| Change of Control | clause_presence | 10 | 0.60 | 0.30 | 0.40 (0.00–0.67) | 5% | 0.75 |
+| Non-Compete | clause_presence | 12 | 1.00 | 0.50 | 0.67 (0.33–0.88) | 0% | 0.45 |
+| Warranty Duration | clause_presence | 8 | 1.00 | 0.50 | 0.67 (0.25–0.92) | 0% | 0.38 |
+| Source Code Escrow | clause_presence | 1 | 0.00 | 0.00 | 0.00 (0.00–1.00) | 2% | 0.00 |
+
+
 ### openai-gpt-4o-mini-dev-20261221-215041
 
 **openai** · `gpt-4o-mini` · split **dev** (50 contracts) · real provider
@@ -121,4 +166,18 @@ _None yet (M5)._
 
 ## Validation ablations
 
-_None yet (M4)._
+### Layer 3 — grounding (dev50, re-scored from cache, $0)
+
+Grounding checks that each present field's cited quote actually appears in the source contract (substring, with
+token-recall fallback; threshold 0.75). `enforce` drops ungrounded positives to absent. See ADR-0004.
+
+| provider | mode | present-checked | ungrounded | suppressed | macro-P | macro-R | macro-F1 | halluc. |
+|---|---|--:|--:|--:|--:|--:|--:|--:|
+| claude-haiku-5-5 | off → enforce | 418 | **0** | 0 | 0.777 → 0.777 | 0.793 | 0.775 | 10.4% |
+| gpt-4o-mini | off | 404 | 11 | — | 0.705 | 0.650 | 0.659 | 15.0% |
+| gpt-4o-mini | enforce | 404 | 11 | 11 | **0.735** | 0.629 | 0.650 | 14.2% |
+
+**Read:** grounding is a no-op for Haiku (every citation is real) and catches 11 phantom citations from
+gpt-4o-mini. On gpt-4o-mini, `enforce` trades ~2 pts recall for +3 pts precision — good on value fields, but it
+also suppresses some correct clause-presence calls backed by paraphrase (a grounding false-positive), which is why
+macro-F1 dips slightly. `flag` is the safe default; Layer 4 (repair) is the planned fix for the recall cost.

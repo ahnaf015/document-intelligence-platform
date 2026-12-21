@@ -525,3 +525,52 @@ haven't drilled into.** Every surprising cell in the table earns a look at the r
 **Next in M4:** Layer 3 (grounding) — require the evidence quote to fuzzy-match the source contract text, flag the
 field when it doesn't; then Layer 4 (one repair retry on validation failure). Each measured as an ablation against
 these corrected 0.775 / 0.659 baselines. ADR-0004 will record the validation strategy.
+
+---
+
+## Entry 11 — M4 Layer 3: grounding, and the safety net only the cheap model needed (2026-12-21)
+
+Built the grounding layer: every *present* field cites a quote, and grounding asks the obvious question —
+**is that quote actually in the contract?** No gold involved, so it's a signal we can act on in production, not
+just on the eval split. `validate.grounding` scores a quote in [0,1]: a normalized substring match (the model
+copied real text) is 1.0; otherwise token recall of the quote against the document, so an invented quote loses
+points. Below 0.75 the field is "ungrounded." Three modes (`validate.Validator`): `off`, `flag` (report only),
+`enforce` (drop an ungrounded positive to absent). It runs *after* the response cache, so the whole ablation cost
+**$0** — not a single new API call.
+
+### The finding: grounding is a model-dependent safety net
+
+Ran `flag` first, just to look before acting:
+
+- **claude-haiku-5-5: 0 of 418 present fields ungrounded.** Every citation Haiku gave is really in the document.
+- **gpt-4o-mini: 11 of 404 ungrounded.** The cheaper model occasionally asserts a field behind a quote that
+  isn't in the contract.
+
+That alone is a result worth the whole layer: the grounding check is a *no-op* for the stronger model and catches
+exactly the weaker model's phantom citations. It's a safety net Haiku doesn't need and gpt-4o-mini does.
+
+### The ablation (gpt-4o-mini, dev50, off → enforce)
+
+| metric | off (baseline) | enforce | Δ |
+|---|--:|--:|--:|
+| macro-precision | 0.705 | **0.735** | **+0.030** |
+| macro-recall | 0.650 | 0.629 | −0.021 |
+| macro-F1 | 0.659 | 0.650 | −0.009 |
+| hallucination | 15.0% | 14.2% | −0.8pp |
+
+Exactly the trade the layer is for: **drop ungrounded (probably-wrong) positives, buy precision, pay a little
+recall.** Two value fields went to P=1.00 (Non-Compete, Warranty Duration). For a system where a confident wrong
+answer costs more than a miss, that's the right direction.
+
+### The honest wrinkle
+
+Macro-F1 dipped slightly (−0.009), and drilling in (the habit is paying off) showed why: the recall loss was
+concentrated in **clause-presence** fields, where the model sometimes backs a *correct* "yes" with a paraphrase
+instead of a verbatim quote. Grounding reads the paraphrase as ungrounded and suppresses a right answer — a
+grounding false-positive. So `enforce` is not a free win everywhere: it's clearly good on value fields, mixed on
+clause-presence. The design conclusion (ADR-0004): keep `flag` as the safe default, scope `enforce` to value
+fields, and let **Layer 4 (repair)** recover the rest by re-asking instead of dropping. That's the next build.
+
+Shape of the code: new `docintel.validate` package (`grounding.py`, `validator.py`), wired optionally into the
+`Extractor` (post-cache) and surfaced through a `--grounding {off,flag,enforce}` CLI flag with per-run grounding
+stats in `results.md`. 95 tests, `make check` green. ADR-0004 records the strategy and the measured numbers.

@@ -15,14 +15,16 @@ from docintel.extract.prompt import build_system_prompt, build_user_prompt
 from docintel.llm.base import LLMProvider, LLMResult
 from docintel.obs.tracing import Tracer, noop_tracer
 from docintel.schema.extraction import extraction_model, extraction_to_prediction
+from docintel.validate.validator import FieldVerdict, Validator
 
 
 @dataclass(frozen=True, slots=True)
 class ExtractOutcome:
-    """One contract's extraction: the prediction the scorer wants + the call's cost/usage record."""
+    """One contract's extraction: the (possibly validated) prediction + the call's cost/usage record."""
 
     prediction: ContractPrediction
     result: LLMResult
+    verdicts: tuple[FieldVerdict, ...] = ()
 
 
 class Extractor:
@@ -33,19 +35,30 @@ class Extractor:
         provider: LLMProvider,
         cache: ResponseCache | None = None,
         tracer: Tracer | None = None,
+        validator: Validator | None = None,
     ):
         self._provider = provider
         self._cache = cache
         self._tracer = tracer or noop_tracer()
+        self._validator = validator or Validator()
         self._system = build_system_prompt()
         self._schema = extraction_model()
+
+    @property
+    def validator(self) -> Validator:
+        return self._validator
 
     def extract(self, contract_id: str, contract_text: str) -> ExtractOutcome:
         user = build_user_prompt(contract_text)
         result = self._complete(contract_id, user)
         model = self._schema.model_validate(result.data)
         prediction = extraction_to_prediction(contract_id, model)
-        return ExtractOutcome(prediction=prediction, result=result)
+        # Layer 3: ground the cited quotes against the source. Runs after the cache, so re-grounding
+        # a cached run is free — which is what makes the validation ablation cost nothing.
+        validated = self._validator.apply(prediction, contract_text)
+        return ExtractOutcome(
+            prediction=validated.prediction, result=result, verdicts=validated.verdicts
+        )
 
     def _complete(self, contract_id: str, user: str) -> LLMResult:
         key: str | None = None
