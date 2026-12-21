@@ -140,3 +140,23 @@ on the first push.
 
 **Next:** point `gh` at the personal account and create the private repo; then M1 — download CUAD, explore it, choose
 the target fields, and lock the splits.
+
+### Update — GitHub set up, CI green (2026-12-21, same day)
+
+Resolved the account question. The machine's `gh` had two logins: the work account (`...-easybee-ai`) and a personal
+one (`ahnaf015`) that was simply inactive. Switched the active account to the personal one.
+
+Handled commit attribution deliberately, because for a job-search repo the contribution graph matters. The local git
+email didn't match the personal GitHub account, so commits wouldn't have linked to the profile. Rather than commit a
+personal email into (eventually public) history, set the repo-local identity to GitHub's **`noreply`** address
+(`199654175+ahnaf015@users.noreply.github.com`) — it attributes commits to the account without exposing a real email —
+and rewrote the two unpushed commits to use it. Repo-local only, so commits in other repos are unaffected.
+
+Created the private repo **`ahnaf015/document-intelligence-platform`** (kebab-case for a cleaner URL than the local
+folder name) and pushed `main`. GitHub Actions ran the full gate on the first push and went **green in 14s** — install
+uv, Python 3.12, deps, ruff lint, ruff format check, mypy strict, pytest all passing.
+
+**M0 fully complete:** `make check` green locally *and* in CI. Private repo live.
+
+**Next:** M1 — download CUAD, explore it (category frequencies, contract types, doc lengths), record published
+baselines, choose the ~12–15 target fields, and lock the dev/test splits.
