@@ -619,3 +619,20 @@ the failed fields, orchestrated in the `Extractor` and exposed as `--grounding r
 `FieldPrediction`. The repair call is cost-accounted as a second billable call per contract. 100 tests, `make check`
 green. **M4 is complete** — structure, semantics, grounding, repair, all measured as ablations. This is the
 shippable, tag-able version the plan pointed at.
+
+---
+
+## Entry 13 — Tag, push, and a README that tells the real story (2026-12-21)
+
+Cut the first release: annotated tag **`v0.1.0-m4`**, pushed with the branch to the private repo. Then the part
+that actually matters for a portfolio — rewrote the top-level `README.md`, which had gone stale at M0
+("early development… no API keys needed until M3"). The new one leads with what a hiring manager reads first: the
+headline results table (Haiku 0.775 vs gpt-4o-mini 0.659 and the 10× cost gap), then the three "a metric lied"
+findings, then the architecture diagram and the measured validation stack. Every number in it is lifted straight
+from `results.md`, and I kept the caveats visible — dev-split only, test set still held out, not comparable to
+CUAD's fine-tuned span baselines — because the credibility *is* the product here. Added the `LICENSE` the README
+had been promising (MIT). The build plan stays as-is: it's the plan, and this journal is where progress lives.
+
+With that, Project 1 stands on its own: a tagged repo a stranger can read top-to-bottom and understand both what it
+does and why each decision was made. Next is M5 (the parsing cost/quality study) or Project 2 — but this one is
+done enough to show.

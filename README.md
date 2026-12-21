@@ -1,42 +1,144 @@
 # Document Intelligence Platform
 
-Turns messy commercial contracts (PDF) into **validated, grounded JSON records**, and measures the result against
-[CUAD](https://www.atticusprojectai.org/cuad)'s expert labels — reporting per-field precision/recall, a hallucination
-rate, and the cost of each point of accuracy.
+Turns commercial contracts into **validated, grounded JSON records**, and measures the result against
+[CUAD](https://www.atticusprojectai.org/cuad)'s expert labels — reporting per-field precision/recall, a
+hallucination rate, and the dollar cost of each point of accuracy.
 
-> **Status:** early development (M0 — foundations). See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md) for the roadmap and
-> [`docs/BUILD_JOURNAL.md`](docs/BUILD_JOURNAL.md) for the running build log.
+Anyone can call an LLM and get JSON back. The hard, interesting part is knowing **how good it is, where it fails,
+and what it costs** — and being able to *prove* it. This project is built eval-first: the scorer existed before the
+first model call, and every claim below is an ablation you can reproduce.
 
-## Why this exists
+> **Status:** M4 shipped (`v0.1.0-m4`) — provider-agnostic extraction + a 4-layer validation stack, all measured.
+> The running build log is [`docs/BUILD_JOURNAL.md`](docs/BUILD_JOURNAL.md); the roadmap is
+> [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
 
-Document extraction is one of the most common real-world LLM workflows. Anyone can call a model and get JSON back; the
-hard, interesting part is knowing **how good it is, where it fails, and what it costs** — and being able to prove it.
-This project is built eval-first: the scorer exists before the model does.
+## Headline results
 
-## What it will demonstrate
+16 target fields across 5 types, zero-shot, one full-context call per contract, on the 50-contract dev split.
+Two cheap-tier models, same pipeline, same prompt:
 
-- Per-field **precision/recall**, broken down by field type (entity · date · duration · categorical · clause-presence).
-- A **hallucination rate** on contracts where a clause is genuinely absent.
-- A **cost-vs-quality** comparison across parsers (text-layer, self-hosted OCR, hosted API, vision LLM) on both clean
-  and synthetically-degraded ("scanned") documents.
-- Layered **schema validation**: structured outputs → semantic rules → grounding (every value must quote the source)
-  → a repair retry.
+| Model | macro-F1 (95% CI) | macro-P | macro-R | hallucination | cost / contract |
+|---|--:|--:|--:|--:|--:|
+| `claude-haiku-5-5` | **0.775** (0.73–0.81) | 0.78 | 0.79 | 10.4% | $0.0259 |
+| `gpt-4o-mini` | 0.659 (0.60–0.71) | 0.71 | 0.65 | 15.0% | $0.0026 |
 
-## Development
+The interesting number isn't the F1 — it's the **10× cost gap for +0.12 F1**, and what the error analysis showed
+underneath it. (Dev-split numbers; the 150-contract test set is held out for a single final run. These are
+zero-shot value-extraction scores and are **not** comparable to CUAD's fine-tuned span-detection baselines — see
+[`docs/cuad_baselines.md`](docs/cuad_baselines.md).)
 
-```bash
-make setup    # create the venv (uv) and install dev deps + pre-commit hooks
-make check    # the full gate: ruff lint + ruff format check + mypy strict + pytest
-make help     # list all targets
+## Why eval rigor is the point: three times a metric lied
+
+The whole project is an argument that **you cannot trust an aggregate metric you haven't drilled into.** Three
+findings, each from reading the actual rows behind a scary-looking number:
+
+1. **A 15% "hallucination" rate that mostly wasn't.** On date fields the model kept "inventing" effective dates —
+   but the predictions were real relative dates like `"upon execution"` and `"the date of last signing"` that
+   CUAD's gold only records as concrete calendar dates. Most of the date-field hallucination is a **gold-definition
+   artifact**, not fabrication. (The clause-presence hallucination rate, ~0–5%, *is* trustworthy.)
+2. **An F1 of 0.00 that was a matcher bug.** Renewal Term scored zero despite the model extracting the term
+   correctly — `"successive two-year terms"` vs gold `"successive 2 years"`. The normalizer couldn't read
+   spelled-out numbers or a digit glued to its unit by punctuation. Fixing it (test-first): Renewal Term F1
+   **0.00 → 0.82**.
+3. **A validation layer that suppressed correct answers.** Grounding-enforce raised precision but dipped F1 —
+   because it dropped correct clause calls backed by a *paraphrase* instead of a verbatim quote. That finding is
+   what motivated the repair layer.
+
+Full write-ups: [`docs/BUILD_JOURNAL.md`](docs/BUILD_JOURNAL.md) (entries 8, 10, 11).
+
+## How it works
+
+```
+contract .txt
+    │
+    ▼
+ prompt (built from the field registry — never leaks the filename)
+    │
+    ▼
+ LLMProvider  ──►  OpenAI (Structured Outputs) │ Anthropic (tool-use) │ Mock (no key)
+    │                                              └─ content-addressed response cache
+    ▼
+ ContractExtraction  (Pydantic, generated from the 16-field registry)
+    │
+    ▼
+ ┌─ Validation stack (gold-free, runs in production) ─────────────────┐
+ │  L1 structure  → Pydantic types/enums                              │
+ │  L2 semantics  → one normalizer per type (dates→ISO, durations→days)│
+ │  L3 grounding  → is the cited quote actually in the contract?      │
+ │  L4 repair     → re-ask ungrounded fields; recover / drop / flag   │
+ └────────────────────────────────────────────────────────────────────┘
+    │
+    ├──►  DuckDB  (runs · llm_calls · predictions · scores — the real artifact)
+    └──►  Scorer  →  per-field P/R/F1, hallucination rate, bootstrapped CIs  →  docs/results.md
 ```
 
-Requires [uv](https://docs.astral.sh/uv/) and Python 3.12 (uv will fetch it). No API keys are needed until M3.
+A single config flag swaps providers; nothing above the provider seam imports a vendor SDK. The mock provider lets
+the entire pipeline — and its tests — run with no API keys.
 
-## Project layout
+## The validation stack, measured
 
-See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md) for the target structure and milestone plan. Design decisions are
-recorded as ADRs in [`docs/decisions/`](docs/decisions/).
+Every layer is **gold-free** (it never sees the answer key, so it works on a new contract in production), and every
+layer's effect is an **ablation**, not an assertion. On `gpt-4o-mini` (dev50):
+
+| mode | macro-P | macro-R | macro-F1 | hallucination |
+|---|--:|--:|--:|--:|
+| off (baseline) | 0.705 | 0.650 | 0.659 | 15.0% |
+| grounding `enforce` (drop ungrounded) | 0.735 | 0.629 | 0.650 | 14.2% |
+| **grounding `repair`** (re-ask ungrounded) | **0.739** | **0.636** | **0.656** | 14.2% |
+
+- **Grounding is a model-dependent safety net.** It flagged **0 of 418** present fields on `claude-haiku-5-5`
+  (every citation is real) and **11 of 404** on `gpt-4o-mini` (phantom citations).
+- **Repair beats enforce** on precision, recall *and* F1. Challenged on its 11 ungrounded claims, the model
+  conceded 10 (flipped to absent) and salvaged 1 with a real quote — so repair keeps enforce's +precision while
+  recovering the recall enforce threw away, for ~$0.004 and two extra calls. Nothing is ever dropped unsurfaced:
+  a still-ungrounded field is kept and flagged **low-confidence** for review.
+
+Strategy and the full numbers: [`docs/decisions/ADR-0004-validation-strategy.md`](docs/decisions/ADR-0004-validation-strategy.md).
+
+## Quickstart
+
+```bash
+make setup                      # uv venv + dev deps + pre-commit hooks (fetches Python 3.12)
+make check                      # the full gate: ruff + mypy strict + pytest (100 tests)
+
+scripts/download_cuad.sh        # fetch CUAD v1 from Zenodo (CC BY 4.0; lands in gitignored data/)
+python scripts/make_splits.py   # write the locked dev/test/pool splits
+
+# Run an extraction pass + score it (no keys needed for the mock provider):
+python scripts/run_extraction.py --provider mock --split dev --mock-mode perfect
+
+# With a real provider (set OPENAI_API_KEY / ANTHROPIC_API_KEY in .env):
+python scripts/run_extraction.py --provider anthropic --split dev --grounding repair
+```
+
+`--grounding {off,flag,enforce,repair}` selects the validation mode; results land in DuckDB and
+[`docs/results.md`](docs/results.md). Runs are content-addressed cached, so re-scoring an ablation costs nothing.
+
+## Decision log
+
+This project is built to be *defended*, not just run. Design decisions live as ADRs:
+
+- [ADR-0001 — Tooling and project foundations](docs/decisions/ADR-0001-tooling-and-foundations.md)
+- [ADR-0002 — Target fields and evaluation splits](docs/decisions/ADR-0002-field-selection-and-splits.md)
+- [ADR-0003 — Scoring methodology](docs/decisions/ADR-0003-scoring-methodology.md)
+- [ADR-0004 — Validation strategy](docs/decisions/ADR-0004-validation-strategy.md)
+
+The [build journal](docs/BUILD_JOURNAL.md) is the narrative: what was built, what was decided, and what each
+surprising number turned out to mean.
+
+## Stack
+
+Python 3.12 · `uv` · Pydantic · DuckDB · OpenAI + Anthropic SDKs · Phoenix/OpenInference tracing (lazy, optional) ·
+ruff + mypy (strict) + pytest · GitHub Actions CI. 100 tests; the eval harness is validated by feeding gold back in
+and confirming it reads exactly 1.000.
+
+## Roadmap
+
+M5 — parsing study (text-layer vs OCR vs vision-LLM, on clean and degraded scans, as a cost/quality curve).
+M6 — FastAPI service on Cloud Run (Docker) with Arize tracing, as a live demo. See
+[`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
 
 ## License
 
-Code: MIT. CUAD data is CC BY 4.0 and is **not** committed to this repo (re-downloadable; see `scripts/`).
+Code: [MIT](LICENSE). CUAD data is CC BY 4.0 and is **not** committed to this repo (re-downloadable via
+`scripts/download_cuad.sh`).
