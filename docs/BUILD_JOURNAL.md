@@ -422,3 +422,47 @@ parser study, then a single locked test-set run at the end.
 **Still pending:** the Anthropic half of the comparison (needs the key; code is ready). **Next:** M4 — validation
 layers (evidence-quote grounding against the source text; type/enum checks; the relative-date distinction this run
 surfaced), measured as an ablation against this 0.632 baseline.
+
+---
+
+## Entry 9 — M3: the other half of the comparison, and the first real cost/quality trade-off (2026-12-21)
+
+Anthropic key in `.env`. Smoke run (2 contracts) passed end-to-end against the live API, then the full dev50 run:
+**claude-haiku-5-5, zero-shot, one full-context call per contract.**
+
+> **macro-F1 0.712** (95% CI 0.663–0.750) · macro-P 0.718 · macro-R 0.727 · mean hallucination **10.4%**
+> cost **$1.30 total** ($0.0259/contract) · ~3.6s/contract · 2/50 from cache
+
+### The headline is the trade-off, not the number
+
+| Metric | gpt-4o-mini | claude-haiku-5-5 |
+|---|--:|--:|
+| macro-F1 | 0.632 (0.574–0.690) | 0.712 (0.663–0.750) |
+| mean halluc. | 15.0% | 10.4% |
+| cost / contract | $0.0026 | $0.0259 |
+
+**+0.08 macro-F1 for ~10× the per-contract cost.** This is exactly the curve point the eval harness was built to
+expose. The CIs overlap in the 0.663–0.690 band, so it's a real lean rather than a statistical knockout — I'll say
+so honestly in the write-up. The interesting claim for M4: validation may let the cheaper model recover much of that
+gap at a tenth of the spend, which would make "pay 10× for Haiku" the *wrong* call. That's a hypothesis to test, not
+a conclusion.
+
+### What the per-field table says (provider-independent signal)
+
+- **Effective Date hallucination 64% on Haiku too.** The CUAD relative-vs-calendar-date gold artifact from Entry 8
+  reappears across providers — confirming it's a gold-definition issue, not a model quirk. Good: it means my
+  Entry-8 read generalizes.
+- **Renewal Term F1 0.00 (support 16)** on Haiku — the sharpest failure in the run. Hallucination is only ~9%, so
+  it's not inventing values; it's extracting the *wrong* form (almost certainly normalization: "1 year" vs
+  "12 months", auto-renewal phrasing vs a term). Clearest M4 / error-analysis target, and a matcher-vs-model
+  question like Parties was.
+- **Parties jumped to F1 0.92** (vs 0.48 on gpt-4o-mini). The Entry-8 flag was at least partly model-specific, not
+  purely my strict name-set matcher — though I still want to eyeball the matcher before trusting either number.
+- **Expiration Date weak on both** (Haiku 0.41) — a genuinely hard field, not a provider artifact.
+
+### Status
+
+Both cheap-tier providers now have a real, reproducible dev50 baseline persisted in DuckDB with every prediction and
+score, and both tables live in `results.md`. This closes the M3 comparison. **Next: M4 — validation layers**
+(evidence-quote grounding, type/enum checks, the relative-date distinction), measured as an ablation against *both*
+baselines, with Renewal Term normalization as the first concrete target.
