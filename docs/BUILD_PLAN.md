@@ -101,7 +101,7 @@ Each milestone has an **exit criterion**: we don't move on until it's met.
 - Sanity tests: oracle predictions score 1.0; empty predictions score 0 recall; hand-built edge cases.
 - **Exit:** scorer fully unit-tested; ADR on matching rules.
 
-### M3 — First end-to-end version
+### M3 — First end-to-end version — ✅ pipeline complete (2026-12-21); real-provider runs pending API keys
 - Provider abstraction: OpenAI and Anthropic behind one interface, both using native structured outputs; switch via config.
 - Pydantic extraction schema: every field carries `value`, `evidence_quote`, `page` (when known).
 - Single-call, full-context extraction on CUAD `.txt` (parsers excluded on purpose, to isolate extraction quality).

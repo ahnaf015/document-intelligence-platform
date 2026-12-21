@@ -281,3 +281,88 @@ the point estimate. `make check` green: ruff, mypy strict, pytest.
 **Next:** M3 — the first end-to-end extraction: OpenAI and Anthropic behind one interface, Pydantic structured output
 (value + evidence quote + page), one full-context call per contract on CUAD text, DuckDB for runs/predictions/scores,
 response caching, Phoenix tracing — then the first real per-field P/R table.
+
+---
+
+## Entry 7 — M3: the extraction pipeline, built against a mock before any key (2026-12-21)
+
+The goal of M3 is the first *real* per-field precision/recall table — OpenAI and Anthropic behind one interface,
+structured output, cost tracking, a response cache, tracing. But I had no API keys yet, and I didn't want that to
+block building the pipeline. So I built the whole thing provider-agnostic and drove it end-to-end with a **mock
+provider**. When keys arrive, it's one flag (`--provider openai`) to real numbers — no code change.
+
+### The seam: one provider interface, three implementations
+
+Everything above the LLM layer speaks only `LLMResult` (parsed JSON + token usage + cost + latency). Below it sit
+three providers that all satisfy one `LLMProvider` protocol:
+
+- **OpenAI** — native Structured Outputs via `chat.completions.parse(response_format=<PydanticModel>)`.
+- **Anthropic** — native structured output via `messages.parse(output_format=<PydanticModel>)`.
+- **Mock** — calls no API; returns scripted answers. This is the reason the pipeline was buildable before keys.
+
+The portability isn't a slide-deck claim: swapping providers really is a config flag, because nothing but the
+`llm/` package imports a vendor SDK, and both SDKs are imported *lazily* so the mock and the whole test suite run
+with an empty environment.
+
+**A thing I learned wiring the real SDKs:** the current Anthropic SDK (2.x) has dropped the `temperature` knob in
+favour of an `effort` setting, and exposes a proper `messages.parse` with `output_format` — the direct analog of
+OpenAI's parse helper. So both providers are driven from the *same* Pydantic schema object. I only discovered this
+by introspecting the installed SDK instead of trusting my memory of the old API; worth it, because the naive
+`temperature=0` call would have failed at runtime.
+
+### One schema, built from the field registry
+
+The structured-output model (`ContractExtraction`) is **generated from `TARGET_FIELDS`**, not hand-written. Each of
+the 16 fields becomes one `{present, value, evidence_quote, page}` object. That means the prompt, the JSON schema
+both providers receive, and the scorer can never drift apart — there's a single source of truth. Every field is
+*required but nullable*: the model must make an explicit present/absent decision for each one and cite a verbatim
+quote whenever it claims presence. (`page` is carried from day one but stays null for CUAD text; it earns its keep
+in M5 when real PDF parsers arrive.)
+
+A deliberate non-obvious choice in the prompt: **the contract's filename is never shown to the model.** CUAD
+filenames are often the contract's title, and the title is itself a target field (`document_name`) — showing it
+would silently inflate that field's score. Small thing, easy to get wrong, exactly the kind of leak that makes a
+benchmark lie.
+
+### Cost and caching as first-class citizens
+
+Every call records prompt/completion tokens, converts them to USD through a small price table, and measures latency.
+A content-addressed **response cache** keys on (provider, model, temperature, max_tokens, system, user, schema) —
+change any of them and you get a genuine fresh call; change nothing and you replay the exact bytes for free. Cache
+hits are flagged and cost $0, so cost accounting stays honest across reruns.
+
+### Everything lands in DuckDB
+
+Four tables — `runs`, `llm_calls`, `predictions`, `scores`. The markdown table in `results.md` is for humans; the
+database is the real artifact. The M3 results table is *generated from* `scores`, not hand-maintained, and I can ask
+things like "worst fields by F1 across every run" or "what did the model predict for contract X?" in one SQL query.
+
+### Proving it works with no keys
+
+The `test_pipeline.py` end-to-end test is the one that matters: a **perfect** mock (gold fed back through the real
+prompt → provider → schema → parse → scorer path) must score **exactly 1.0**, and an **empty** mock must score
+recall 0. If either drifts, the plumbing is broken, not the model. Running the CLI for real:
+
+- `--mock-mode perfect` on dev → macro-F1 **1.000** across all 16 fields. The pipeline is faithful end-to-end.
+- `--mock-mode noisy` on the full 50-contract dev split → macro-F1 **0.833**, macro-P 0.958 > macro-R 0.767 (the
+  injected noise drops some present fields), hallucination rate 0.3%. A realistic-shaped table, persisted and
+  queryable, with cost/latency/cache columns all populated — produced without spending a cent.
+
+`results.md` stays pristine: only **real-provider** runs write to it. Mock runs are pipeline checks — they print and
+persist to the (gitignored) scratch DuckDB, but never pollute the reportable record.
+
+### Tests & gate
+
+82 tests pass (up from 60): the dynamic schema and its conversion, the mock provider and the protocol check, pricing,
+the cache roundtrip and key-sensitivity, the prompt's no-leak guarantee, and the full mock→scorer→DuckDB path.
+`make check` green: ruff, mypy strict (42 source files), pytest.
+
+**M3 exit criteria (adapted to "before keys"):** provider abstraction with OpenAI + Anthropic + mock; one Pydantic
+structured-output schema from the registry; single full-context call per contract; DuckDB persistence; response
+cache; tracing scaffold (Phoenix, lazy, no-op fallback); and a per-field P/R table produced end-to-end on the mock.
+The one thing that genuinely needs money — the *real* OpenAI-vs-Anthropic numbers — is the first thing to run the
+moment keys are in `.env`.
+
+**Next:** drop `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` into `.env`, run the dev split on a cheap model from each
+provider, and land the first real per-field table + cost-vs-F1 comparison in `results.md`. Then M4: the validation
+layers (evidence-quote grounding, type/enum checks) that turn raw extraction into *trustworthy* extraction.

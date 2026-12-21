@@ -9,6 +9,9 @@ authors = [{ name = "Mohammed Ahnaf Tajwar" }]
 dependencies = [
     "pydantic>=2.9",
     "pydantic-settings>=2.5",
+    "openai>=1.60",
+    "anthropic>=0.42",
+    "duckdb>=1.1",
 ]
 
 [project.optional-dependencies]
@@ -18,6 +21,13 @@ dev = [
     "pytest>=8.3",
     "pytest-cov>=6.0",
     "pre-commit>=4.0",
+]
+# Tracing/observability (M3+). Lazy-imported with a no-op fallback, so it is never
+# required to run extraction or the test suite — only to export spans to Phoenix.
+obs = [
+    "arize-phoenix-otel>=0.6",
+    "openinference-instrumentation-openai>=0.1",
+    "openinference-instrumentation-anthropic>=0.1",
 ]
 
 [build-system]
@@ -54,6 +64,16 @@ warn_unused_ignores = true
 disallow_untyped_defs = true
 no_implicit_optional = true
 files = ["src", "tests"]
+
+# Optional observability stack (extra 'obs'): lazy-imported, usually not installed
+# in the dev/CI env, and ships without complete stubs. Don't fail the type gate on it.
+[[tool.mypy.overrides]]
+module = [
+    "phoenix.*",
+    "openinference.*",
+    "opentelemetry.*",
+]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 minversion = "8.0"
