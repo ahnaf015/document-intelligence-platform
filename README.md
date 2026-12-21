@@ -8,7 +8,8 @@ Anyone can call an LLM and get JSON back. The hard, interesting part is knowing 
 and what it costs** — and being able to *prove* it. This project is built eval-first: the scorer existed before the
 first model call, and every claim below is an ablation you can reproduce.
 
-> **Status:** M4 shipped (`v0.1.0-m4`) — provider-agnostic extraction + a 4-layer validation stack, all measured.
+> **Status:** M4 shipped (`v0.1.0-m4`) — provider-agnostic extraction + a 4-layer validation stack, all measured;
+> M5 (parsing study: text-layer vs OCR vs vision) done, see [`docs/results.md`](docs/results.md).
 > The running build log is [`docs/BUILD_JOURNAL.md`](docs/BUILD_JOURNAL.md); the roadmap is
 > [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
 
@@ -29,8 +30,8 @@ zero-shot value-extraction scores and are **not** comparable to CUAD's fine-tune
 
 ## Why eval rigor is the point: three times a metric lied
 
-The whole project is an argument that **you cannot trust an aggregate metric you haven't drilled into.** Three
-findings, each from reading the actual rows behind a scary-looking number:
+The whole project is an argument that **you cannot trust an aggregate metric you haven't drilled into.** Four
+findings, each from reading the actual rows behind a surprising number:
 
 1. **A 15% "hallucination" rate that mostly wasn't.** On date fields the model kept "inventing" effective dates —
    but the predictions were real relative dates like `"upon execution"` and `"the date of last signing"` that
@@ -43,8 +44,13 @@ findings, each from reading the actual rows behind a scary-looking number:
 3. **A validation layer that suppressed correct answers.** Grounding-enforce raised precision but dipped F1 —
    because it dropped correct clause calls backed by a *paraphrase* instead of a verbatim quote. That finding is
    what motivated the repair layer.
+4. **The "modern" parser was the worst — because it refused.** In the parsing study, gpt-4o-mini vision returned
+   *"I can't assist with that"* on **32–36% of page images**, making the cheap multimodal model the slowest, only-
+   paid, and least reliable parser. Free OCR matched it on degraded docs; the humble text layer beat everything on
+   clean ones. (Also: near-perfect OCR, CER 0.013, still cost ~20 F1 points — so CER is a poor proxy for extraction
+   quality, which is why the study scores them on separate axes.)
 
-Full write-ups: [`docs/BUILD_JOURNAL.md`](docs/BUILD_JOURNAL.md) (entries 8, 10, 11).
+Full write-ups: [`docs/BUILD_JOURNAL.md`](docs/BUILD_JOURNAL.md) (entries 8, 10, 11, 14).
 
 ## How it works
 
@@ -134,7 +140,7 @@ and confirming it reads exactly 1.000.
 
 ## Roadmap
 
-M5 — parsing study (text-layer vs OCR vs vision-LLM, on clean and degraded scans, as a cost/quality curve).
+M5 ✓ — parsing study (text-layer vs OCR vs vision-LLM, clean vs degraded, as a cost/quality curve).
 M6 — FastAPI service on Cloud Run (Docker) with Arize tracing, as a live demo. See
 [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
 
