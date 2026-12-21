@@ -93,7 +93,7 @@ Each milestone has an **exit criterion**: we don't move on until it's met.
   fine-tuned extractive span selection), so numbers are contextualized, not naively compared.
 - **Exit:** field list + splits committed; EDA findings in journal; baselines recorded; ADR on field selection.
 
-### M2 — Gold records & scorer (no LLM yet)
+### M2 — Gold records & scorer (no LLM yet) ✅ complete (2026-12-21)
 - Convert CUAD spans → gold records per field.
 - Normalizers (dates, durations → days, jurisdictions, party names) and per-type matchers.
 - Scorer: per-field TP/FP/FN → precision / recall / F1, rolled up by field type; hallucination rate on

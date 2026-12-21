@@ -81,9 +81,6 @@ TARGET_FIELDS: tuple[FieldSpec, ...] = (
               "Notice Period To Terminate Renewal",
               "The notice period required to terminate renewal (e.g. '60 days').",
               Difficulty.HARD, 0.22, answer_column="Notice Period To Terminate Renewal- Answer"),
-    FieldSpec("warranty_duration", "Warranty Duration", FieldType.DURATION, "Warranty Duration",
-              "The duration of any warranty against defects/errors (e.g. '90 days').",
-              Difficulty.HARD, 0.15),
 
     # --- categorical ---
     FieldSpec("governing_law", "Governing Law", FieldType.CATEGORICAL, "Governing Law",
@@ -109,6 +106,11 @@ TARGET_FIELDS: tuple[FieldSpec, ...] = (
     FieldSpec("non_compete", "Non-Compete", FieldType.CLAUSE_PRESENCE, "Non-Compete",
               "Is there a restriction on a party's ability to compete, or to operate in a geography/sector?",
               Difficulty.HARD, 0.23),
+    # CUAD labels only the *presence* of a warranty-duration clause (Yes/No), not the duration value,
+    # so this is a clause-presence field, not a duration one (the data corrected an initial assumption).
+    FieldSpec("warranty_duration", "Warranty Duration", FieldType.CLAUSE_PRESENCE, "Warranty Duration",
+              "Is there a clause stating the duration of a warranty against defects/errors?",
+              Difficulty.MEDIUM, 0.15),
     FieldSpec("source_code_escrow", "Source Code Escrow", FieldType.CLAUSE_PRESENCE, "Source Code Escrow",
               "Is one party required to deposit source code into escrow? (Rare: hallucination-stress field.)",
               Difficulty.HARD, 0.03),

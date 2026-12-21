@@ -222,3 +222,62 @@ when CUAD isn't present, so CI stays green without the dataset). `make check` gr
 
 **Next:** M2 — turn CUAD's label spans into gold records and build the scorer (normalizers + per-type matchers +
 precision/recall/F1 + hallucination rate), fully unit-tested, before any LLM is involved.
+
+---
+
+## Entry 6 — M2: gold records and the scorer (still no LLM) (2026-12-21)
+
+This is the ruler. Everything downstream is measured with it, so it's built and tested against known answers
+*before* any model is involved — if a number moves in M3, we want to trust the measurement, not debug it.
+
+### Looking at the real answers first
+
+Before writing a single normalizer I sampled the actual `-Answer` values, and the data immediately corrected two
+assumptions:
+
+1. **Warranty Duration isn't a duration.** Its answer column is pure Yes/No (435 No / 75 Yes) — CUAD labels only the
+   *presence* of a warranty-duration clause, not the value. So I reclassified it as a clause-presence field. That
+   leaves duration with Renewal Term (messy) and Notice Period (clean) — a nice easy/hard pair — and keeps 16 fields.
+   Letting the data overrule the plan is the point of looking first.
+2. **Values carry special tokens and noise.** Dates come as `m/d/yy` (2-digit years), but also `perpetual` and
+   garbage `[]/[]/[]`; Renewal Term has `successive 1 year`, `perpetual`, even bare dates; Governing Law has 77
+   variants including `People's Republic of China` and `Ontario, Canada`; Parties are `;`-separated with quoted
+   aliases and non-breaking spaces.
+
+### What got built (`docintel.eval`)
+
+- **Normalizers** (`normalize.py`): dates → ISO (2-/4-digit years, day-first, month names, `perpetual`, rejecting
+  partial `[]` gold); durations → days (1y=365, 1mo=30, ignoring "successive"); jurisdictions → canonical (strip
+  "State of", fold punctuation, expand US abbreviations); parties → canonical name sets (aliases and corp suffixes
+  removed).
+- **Per-type matchers** (`matchers.py`): exact for dates/jurisdictions; **5% tolerance** for durations (so 12 months
+  and 1 year agree, but 1 vs 2 years don't); **Jaccard ≥ 0.5** for entity name sets; plus **evidence overlap**
+  (word-Jaccard of the cited quote vs the gold span) for grounding quality.
+- **Gold builder** (`gold.py`): presence from the clause column for clause fields, from the answer column for value
+  fields; evidence spans parsed from the stringified lists.
+- **Scorer** (`scorer.py`): per-field precision/recall/F1 with the rule that a **wrong value counts as both a false
+  positive and a false negative**; **hallucination rate** on gold-absent contracts; macro and micro rollups by type
+  and overall; and **bootstrapped 95% confidence intervals** on F1 (resampling contracts), because several fields are
+  rare and a bare point estimate would overstate certainty. Full methodology in ADR-0003.
+
+### A real subtlety the oracle test caught
+
+My first oracle run (feed gold back in as predictions — it must score 1.0) came back at ~0.9, not 1.0. The cause was
+instructive: some gold values don't parse into their type (e.g. a bare date list stuffed in Renewal Term, or partial
+dates like `[]/[]/2019`), so the type matcher rejected them even though prediction == gold. The fix is principled —
+when the *gold* can't be parsed into its type, fall back to exact normalized-text equality, so a correct extraction is
+never scored wrong just because we couldn't parse the label. After that, the oracle reads **exactly 1.0000 on the real
+150-contract test split** (`scripts/run_oracle.py`), and normalizer coverage is ~91%+ of value gold parsing cleanly,
+the rest being partial dates handled by the fallback.
+
+### Tests
+
+60 tests pass. The sanity checks that matter: oracle → 1.0 (synthetic *and* real gold), empty predictions → recall 0
+/ F1 0, hallucination counted correctly, a wrong value registering as both FP and FN, and the bootstrap CI bracketing
+the point estimate. `make check` green: ruff, mypy strict, pytest.
+
+**M2 exit criteria met:** scorer fully unit-tested; oracle verified on real data; ADR-0003 on matching rules.
+
+**Next:** M3 — the first end-to-end extraction: OpenAI and Anthropic behind one interface, Pydantic structured output
+(value + evidence quote + page), one full-context call per contract on CUAD text, DuckDB for runs/predictions/scores,
+response caching, Phoenix tracing — then the first real per-field P/R table.

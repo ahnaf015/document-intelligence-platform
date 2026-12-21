@@ -38,7 +38,7 @@ def test_default_answer_column_derivation() -> None:
 
 def test_fields_by_type_counts() -> None:
     assert len(fields_by_type(FieldType.DATE)) == 3
-    assert len(fields_by_type(FieldType.DURATION)) == 3
+    assert len(fields_by_type(FieldType.DURATION)) == 2
     assert len(fields_by_type(FieldType.ENTITY)) == 2
     assert len(fields_by_type(FieldType.CATEGORICAL)) == 1
-    assert len(fields_by_type(FieldType.CLAUSE_PRESENCE)) == 7
+    assert len(fields_by_type(FieldType.CLAUSE_PRESENCE)) == 8
