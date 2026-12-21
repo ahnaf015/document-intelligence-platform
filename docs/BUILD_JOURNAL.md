@@ -107,3 +107,36 @@ optimize for — *"I can tell you my recall on Change-of-Control clauses, exactl
 each point of accuracy costs."* Plan marked **v1 (approved direction)**.
 
 **Next:** M0 — repository foundations.
+
+---
+
+## Entry 4 — M0: repository foundations (2026-12-21)
+
+Built the skeleton everything else sits on. The goal of M0 isn't features — it's a foundation a reviewer recognizes
+as production-grade on sight, and one the rest of the portfolio can reuse.
+
+**Tooling chosen** (full reasoning in `docs/decisions/ADR-0001`):
+
+- **uv** for Python version, virtualenv, dependency resolution and the lockfile — one fast tool instead of
+  pip+venv+pip-tools. It fetched and pinned **Python 3.12** (deliberate: the later parsing stack — Docling, PyTorch,
+  OCR wheels — has the broadest wheel coverage on 3.12, so pinning now avoids a migration later).
+- **ruff** for both linting and formatting (replaces flake8 + black + isort + pyupgrade).
+- **mypy in strict mode** — real type safety, and a clear rigor signal in the repo.
+- **pytest + coverage**, **pre-commit** hooks, and a **GitHub Actions** workflow — all three run the *identical*
+  `make check` gate (ruff lint + ruff format check + mypy + pytest), so there's no "works on my machine."
+- **src/ layout** so the installed package is what gets tested, not the working directory.
+
+**Result:** `make check` is green — ruff clean, format clean, mypy strict passes on all files, one smoke test
+passing. Committed as the first commit on `main`.
+
+**GitHub, deferred deliberately.** The plan was to create a private repo on the user's personal GitHub. On checking,
+the machine's `gh` CLI was authenticated to what looks like a *work* account (an `easybee-ai` org login), not a
+personal one. Pushing a personal job-search project to a company account is a mistake that's annoying to undo, so the
+remote is on hold until the personal account is active in `gh`. The local git identity
+(`Mohammed Ahnaf Tajwar <mohammedahnaf.tajwar@gmail.com>`) is correct, so commits are fine meanwhile. CI will light up
+on the first push.
+
+**M0 exit criterion met:** `make check` green locally. (Green in CI pending the first push.)
+
+**Next:** point `gh` at the personal account and create the private repo; then M1 — download CUAD, explore it, choose
+the target fields, and lock the splits.
