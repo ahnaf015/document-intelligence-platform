@@ -81,8 +81,10 @@ class VisionParser:
         )
 
 
-def build_vision_parser(model: str = "gpt-4o-mini", **kwargs: Any) -> VisionParser:
-    """Construct a VisionParser backed by a real OpenAI client (needs OPENAI_API_KEY)."""
+def build_vision_parser(
+    model: str = "gpt-4o-mini", api_key: str | None = None, **kwargs: Any
+) -> VisionParser:
+    """Construct a VisionParser backed by a real OpenAI client. ``api_key`` falls back to the env var."""
     from openai import OpenAI
 
-    return VisionParser(OpenAI(), model=model, **kwargs)
+    return VisionParser(OpenAI(api_key=api_key), model=model, **kwargs)
