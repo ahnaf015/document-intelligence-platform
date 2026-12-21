@@ -10,7 +10,18 @@ Everything here is optional (the ``parse`` extra); the core extraction pipeline 
 """
 
 from docintel.parse.base import Parser, ParseResult
+from docintel.parse.ocr_parser import TesseractParser, tesseract_available
 from docintel.parse.pypdf_parser import PypdfParser
 from docintel.parse.quality import char_error_rate
+from docintel.parse.vision_parser import VisionParser, build_vision_parser
 
-__all__ = ["ParseResult", "Parser", "PypdfParser", "char_error_rate"]
+__all__ = [
+    "ParseResult",
+    "Parser",
+    "PypdfParser",
+    "TesseractParser",
+    "VisionParser",
+    "build_vision_parser",
+    "char_error_rate",
+    "tesseract_available",
+]
