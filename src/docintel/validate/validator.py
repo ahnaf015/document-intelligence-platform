@@ -25,6 +25,7 @@ class GroundingMode(StrEnum):
     OFF = "off"
     FLAG = "flag"
     ENFORCE = "enforce"
+    REPAIR = "repair"  # Layer 4: re-ask ungrounded fields instead of dropping them (handled by the Extractor)
 
 
 @dataclass(frozen=True, slots=True)

@@ -8,6 +8,7 @@ also works on a brand-new contract in production — not just on the eval split.
 """
 
 from docintel.validate.grounding import GROUNDING_MIN, grounding_score, is_grounded, prepare_source
+from docintel.validate.repair import Repairer, RepairOutcome, RepairStats
 from docintel.validate.validator import (
     FieldVerdict,
     GroundingMode,
@@ -19,6 +20,9 @@ __all__ = [
     "GROUNDING_MIN",
     "FieldVerdict",
     "GroundingMode",
+    "RepairOutcome",
+    "RepairStats",
+    "Repairer",
     "ValidationStats",
     "Validator",
     "grounding_score",

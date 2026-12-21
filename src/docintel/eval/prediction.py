@@ -26,6 +26,7 @@ class FieldPrediction:
     present: bool
     value: str | None = None  # the extracted value as a string (None for clause-presence or absent)
     evidence_quote: str | None = None  # verbatim quote the model cited as evidence
+    low_confidence: bool = False  # Layer 4: repair could not ground it, but we kept it for human review
 
 
 @dataclass(slots=True)

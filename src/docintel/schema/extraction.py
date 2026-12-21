@@ -58,6 +58,12 @@ def extraction_model() -> type[BaseModel]:
     return _build_model(TARGET_FIELDS)
 
 
+def extraction_submodel(keys: tuple[str, ...]) -> type[BaseModel]:
+    """A structured-output model over just ``keys`` — the schema for a targeted repair call (Layer 4)."""
+    fields = tuple(f for f in TARGET_FIELDS if f.key in set(keys))
+    return _build_model(fields)
+
+
 def extraction_to_prediction(
     contract_id: str,
     extraction: BaseModel,

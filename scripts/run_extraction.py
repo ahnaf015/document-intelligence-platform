@@ -36,7 +36,7 @@ from docintel.obs import setup_tracing  # noqa: E402
 from docintel.schema import TARGET_FIELDS, FieldType  # noqa: E402
 from docintel.schema.extraction import extraction_model  # noqa: E402
 from docintel.store import Database  # noqa: E402
-from docintel.validate import GroundingMode, Validator  # noqa: E402
+from docintel.validate import GroundingMode, Repairer, Validator  # noqa: E402
 
 _RESULTS = Path(__file__).resolve().parents[1] / "docs" / "results.md"
 _RUNS_MARKER = "<!-- New run blocks are inserted directly below this line. -->"
@@ -120,8 +120,9 @@ def main() -> int:
     ap.add_argument(
         "--grounding",
         default="off",
-        choices=["off", "flag", "enforce"],
-        help="Layer-3 grounding: off (baseline), flag (report only), enforce (drop ungrounded positives).",
+        choices=["off", "flag", "enforce", "repair"],
+        help="off (baseline) · flag (report only) · enforce (drop ungrounded positives) · "
+        "repair (Layer 4: re-ask ungrounded fields, then keep+flag as low-confidence).",
     )
     ap.add_argument("--notes", default="", help="Free-text note stored with the run.")
     args = ap.parse_args()
@@ -158,8 +159,10 @@ def main() -> int:
 
     cache = ResponseCache(settings.cache_dir) if use_cache else None
     tracer = setup_tracing(settings.phoenix_endpoint, settings.tracing_enabled)
-    validator = Validator(GroundingMode(args.grounding))
-    extractor = Extractor(provider, cache=cache, tracer=tracer, validator=validator)
+    mode = GroundingMode(args.grounding)
+    validator = Validator(mode)
+    repairer = Repairer(provider, cache=cache, tracer=tracer) if mode is GroundingMode.REPAIR else None
+    extractor = Extractor(provider, cache=cache, tracer=tracer, validator=validator, repairer=repairer)
 
     print(f"Running {args.provider} ({provider.model}) on {len(contracts)} contracts from '{args.split}'...")
 
@@ -193,6 +196,13 @@ def main() -> int:
         print(
             f"grounding [{v.mode}]  present-checked {v.n_present_checked}  "
             f"ungrounded {v.n_ungrounded}  suppressed {v.n_suppressed}"
+        )
+    rp = run.repair
+    if rp.n_repair_calls:
+        print(
+            f"repair  targeted {rp.n_targeted}  recovered {rp.n_recovered}  "
+            f"flipped-absent {rp.n_flipped_absent}  low-confidence {rp.n_low_confidence}  "
+            f"calls {rp.n_repair_calls}"
         )
     print("=" * 70)
     print(report.to_markdown())
@@ -231,6 +241,13 @@ def main() -> int:
             if v.mode != "off"
             else ""
         )
+        if run.repair.n_repair_calls:
+            rp = run.repair
+            grounding_line += (
+                f"\n- repair · targeted {rp.n_targeted} · recovered {rp.n_recovered} · "
+                f"flipped-absent {rp.n_flipped_absent} · low-confidence {rp.n_low_confidence} · "
+                f"calls {rp.n_repair_calls}"
+            )
         header = (
             f"**{args.provider}** · `{provider.model}` · split **{args.split}** "
             f"({run.n_contracts} contracts) · {tag}\n\n"

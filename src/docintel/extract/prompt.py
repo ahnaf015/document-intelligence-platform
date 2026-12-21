@@ -12,6 +12,8 @@ Design choices worth defending in an interview:
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from docintel.schema.fields import TARGET_FIELDS, FieldSpec
 
 _SYSTEM = """You are a meticulous contracts analyst. You extract structured facts from a single \
@@ -45,6 +47,45 @@ def build_user_prompt(contract_text: str, fields: tuple[FieldSpec, ...] = TARGET
         "Return one object per field key, each with present / value / evidence_quote / page.\n\n"
         "FIELDS:\n"
         f"{_field_guide(fields)}\n\n"
+        "CONTRACT:\n"
+        '"""\n'
+        f"{contract_text}\n"
+        '"""'
+    )
+
+
+# A header the repair prompt always carries, so a test responder (or a log reader) can tell a repair
+# call apart from a first-pass extraction.
+REPAIR_MARKER = "RE-EXAMINE (grounding check failed)"
+
+
+@dataclass(frozen=True, slots=True)
+class RepairTarget:
+    """One field whose first-pass citation could not be found in the contract."""
+
+    spec: FieldSpec
+    prev_value: str | None
+    prev_quote: str | None
+
+
+def build_repair_prompt(contract_text: str, targets: tuple[RepairTarget, ...]) -> str:
+    """Layer-4 repair message: re-ask ONLY the ungrounded fields, with the reason each was rejected."""
+    blocks = []
+    for t in targets:
+        blocks.append(
+            f"- {t.spec.key} ({t.spec.field_type.value}) — {t.spec.name}: {t.spec.description}\n"
+            f"    You previously answered present with value={t.prev_value!r}, citing: {t.prev_quote!r}\n"
+            f"    That quote was NOT found in the contract."
+        )
+    return (
+        f"{REPAIR_MARKER}\n\n"
+        "For each field below, your cited evidence quote could not be located in the contract text. "
+        "Re-examine the contract and, for EACH field, do exactly one of:\n"
+        "  (a) set present=true with a corrected evidence_quote copied EXACTLY (verbatim substring) "
+        "from the contract, or\n"
+        "  (b) set present=false if you cannot find supporting text. Do not guess.\n\n"
+        "FIELDS TO RE-EXAMINE:\n"
+        f"{chr(10).join(blocks)}\n\n"
         "CONTRACT:\n"
         '"""\n'
         f"{contract_text}\n"

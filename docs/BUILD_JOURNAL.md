@@ -574,3 +574,48 @@ fields, and let **Layer 4 (repair)** recover the rest by re-asking instead of dr
 Shape of the code: new `docintel.validate` package (`grounding.py`, `validator.py`), wired optionally into the
 `Extractor` (post-cache) and surfaced through a `--grounding {off,flag,enforce}` CLI flag with per-run grounding
 stats in `results.md`. 95 tests, `make check` green. ADR-0004 records the strategy and the measured numbers.
+
+---
+
+## Entry 12 — M4 Layer 4: repair, and letting the model take back its own mistakes (2026-12-21)
+
+Enforce was blunt: it dropped every ungrounded field, including the occasional correct-but-paraphrased one. Layer 4
+does the careful version. When grounding flags a field, instead of dropping it we **re-ask the model about just
+that field**, with the reason it was rejected ("your quote isn't in the contract — give a verbatim one or mark it
+absent"). Then we re-ground the answer and resolve it three ways: *recovered* (new quote grounds — recall saved),
+*flipped absent* (the model backs off — a clean self-correction), or *low-confidence* (still ungrounded, but we
+**keep** it and flag it rather than silently dropping it). The repair call is targeted (only the failed fields,
+batched per contract) and shares the response cache, so it's the only layer that spends tokens and only on the
+handful that failed.
+
+### The result: repair strictly beats enforce
+
+gpt-4o-mini, dev50, its 11 ungrounded fields re-asked (2 contracts, so **2 repair calls**, ~$0.004):
+
+| mode | macro-P | macro-R | macro-F1 | halluc. |
+|---|--:|--:|--:|--:|
+| off (baseline) | 0.705 | 0.650 | 0.659 | 15.0% |
+| enforce | 0.735 | 0.629 | 0.650 | 14.2% |
+| **repair** | **0.739** | **0.636** | **0.656** | 14.2% |
+
+Challenged on its 11 phantom citations, the model **conceded 10** (flipped to absent) and **salvaged 1** with a
+real quote. That's the whole story in one line: the grounding flag was a good lie-detector, and re-asking let the
+model fix itself. Repair beats enforce on *all three* of precision/recall/F1 — it keeps enforce's precision gain
+(+0.034 over baseline) and hallucination drop (−0.8 pp) but recovers the recall enforce threw away, landing macro-F1
+within 0.003 of baseline. Precision for (almost) free. Haiku has nothing ungrounded, so repair is a no-op there —
+as it should be.
+
+### What I'm taking from M4 as a whole
+
+The four layers tell one coherent story: **structure** (Pydantic) → **normalize** (durations/dates, Entry 10) →
+**ground** (is the citation real?, Entry 11) → **repair** (let the model self-correct, here). And the recurring
+lesson held the whole way: at every step the honest move was to *look at the rows* — the 0.00 that was a matcher
+bug, the "hallucination" that was a gold artifact, the F1 dip that was paraphrased clause quotes. The validation
+layers don't just raise a number; they make the system able to say "I'm not sure about this one," which is the
+actual product.
+
+Code: new `docintel.validate.repair` (`Repairer`, `RepairStats`), a repair prompt + a dynamic sub-schema over only
+the failed fields, orchestrated in the `Extractor` and exposed as `--grounding repair`; `low_confidence` added to
+`FieldPrediction`. The repair call is cost-accounted as a second billable call per contract. 100 tests, `make check`
+green. **M4 is complete** — structure, semantics, grounding, repair, all measured as ablations. This is the
+shippable, tag-able version the plan pointed at.

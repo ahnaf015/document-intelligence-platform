@@ -7,7 +7,7 @@ cache check happens here so every caller (CLI, tests, the future API) benefits f
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from docintel.eval.prediction import ContractPrediction
 from docintel.extract.cache import ResponseCache
@@ -15,16 +15,19 @@ from docintel.extract.prompt import build_system_prompt, build_user_prompt
 from docintel.llm.base import LLMProvider, LLMResult
 from docintel.obs.tracing import Tracer, noop_tracer
 from docintel.schema.extraction import extraction_model, extraction_to_prediction
-from docintel.validate.validator import FieldVerdict, Validator
+from docintel.validate.repair import Repairer, RepairStats
+from docintel.validate.validator import FieldVerdict, GroundingMode, Validator
 
 
 @dataclass(frozen=True, slots=True)
 class ExtractOutcome:
-    """One contract's extraction: the (possibly validated) prediction + the call's cost/usage record."""
+    """One contract's extraction: the (possibly validated/repaired) prediction + the call records."""
 
     prediction: ContractPrediction
     result: LLMResult
     verdicts: tuple[FieldVerdict, ...] = ()
+    repair_result: LLMResult | None = None
+    repair_stats: RepairStats = field(default_factory=RepairStats)
 
 
 class Extractor:
@@ -36,11 +39,13 @@ class Extractor:
         cache: ResponseCache | None = None,
         tracer: Tracer | None = None,
         validator: Validator | None = None,
+        repairer: Repairer | None = None,
     ):
         self._provider = provider
         self._cache = cache
         self._tracer = tracer or noop_tracer()
         self._validator = validator or Validator()
+        self._repairer = repairer
         self._system = build_system_prompt()
         self._schema = extraction_model()
 
@@ -56,8 +61,26 @@ class Extractor:
         # Layer 3: ground the cited quotes against the source. Runs after the cache, so re-grounding
         # a cached run is free — which is what makes the validation ablation cost nothing.
         validated = self._validator.apply(prediction, contract_text)
+        prediction, verdicts = validated.prediction, validated.verdicts
+
+        # Layer 4: in repair mode, re-ask the ungrounded fields instead of leaving them (flag) or
+        # dropping them (enforce). This is the one layer that spends tokens — only on failed fields.
+        repair_result: LLMResult | None = None
+        repair_stats = RepairStats()
+        if self._repairer is not None and self._validator.mode is GroundingMode.REPAIR:
+            ungrounded = tuple(v.field_key for v in verdicts if not v.grounded)
+            if ungrounded:
+                outcome = self._repairer.repair(contract_id, contract_text, prediction, ungrounded)
+                prediction = outcome.prediction
+                repair_result = outcome.result
+                repair_stats = outcome.stats
+
         return ExtractOutcome(
-            prediction=validated.prediction, result=result, verdicts=validated.verdicts
+            prediction=prediction,
+            result=result,
+            verdicts=verdicts,
+            repair_result=repair_result,
+            repair_stats=repair_stats,
         )
 
     def _complete(self, contract_id: str, user: str) -> LLMResult:

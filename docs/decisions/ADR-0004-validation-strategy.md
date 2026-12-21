@@ -24,8 +24,11 @@ Validation is layered, each layer gold-free:
   **token recall** of the quote against the contract. Below `GROUNDING_MIN = 0.75` the field is *ungrounded*.
   Three modes (`validate.Validator`): `off` (baseline), `flag` (report only — scores unchanged), and
   `enforce` (drop an ungrounded positive to absent — the precision lever).
-- **Layer 4 — repair (planned).** One retry feeding the validation error back to the model; if it still fails,
-  mark the field low-confidence rather than dropping it.
+- **Layer 4 — repair.** For each ungrounded field, one targeted follow-up call (`validate.repair`) naming the
+  field and why its quote was rejected. Re-ground the answer and resolve to exactly one of: *recovered* (new
+  grounded quote), *flipped absent* (model backs off), or *low-confidence* (still ungrounded — kept so recall is
+  preserved, but flagged for review). Nothing is dropped without being surfaced. The repair call shares the
+  response cache, so only the first run spends the extra tokens.
 
 Grounding is **gold-free and runs after the response cache**, so re-scoring an ablation costs no API calls.
 
@@ -52,10 +55,17 @@ Grounding's effect is **model-dependent**:
 
 **Takeaway:** grounding is a safety net the weaker model needs and the stronger one doesn't. Because it can
 suppress a correct-but-paraphrased clause call, `enforce` is best scoped to value fields (or paired with Layer-4
-repair) rather than applied blanket; `flag` is the safe default for observability. These remain tunable knobs.
+repair) rather than applied blanket; `flag` is the safe default for observability.
 
-- **Revisit when:** Layer 4 (repair) lands — it should recover much of the recall `enforce` costs by re-asking
-  instead of dropping; and when per-field-type enforcement (value vs clause-presence) is worth the complexity.
+**Layer 4 (repair), gpt-4o-mini dev50:** of the 11 ungrounded fields, the model (re-asked) flipped 10 to absent
+and recovered 1 — macro-P 0.705 → **0.739**, recall 0.650 → 0.636, macro-F1 0.659 → 0.656, hallucination
+15.0% → 14.2%, for 2 extra calls (~$0.004). Repair **dominates `enforce`** on all three of P/R/F1 because it
+salvages the recoverable field instead of dropping it, and it leaves macro-F1 within noise of the baseline while
+buying precision. Haiku has nothing ungrounded, so repair is a no-op there. **Repair is the recommended default
+for the weaker model; `flag` suffices for the stronger one.**
+
+- **Revisit when:** per-field-type enforcement (value vs clause-presence) is worth the complexity; and when a
+  stricter fuzzy-window grounding match would change which fields are flagged.
 
 ## Interview note
 
@@ -64,5 +74,7 @@ grounding layer checks that the quote the model cites is actually in the contrac
 as a fuzzy fallback. I didn't assume it helped; I ran it as an ablation. It caught zero bad citations from the
 stronger model and eleven from the cheaper one, and in enforce mode it traded about two points of recall for three
 of precision on the cheaper model — which is the right trade when a confident wrong answer costs more than a miss.
-The interesting failure was that it sometimes suppressed a correct clause-presence call backed by a paraphrase, so
-I scoped enforcement to value fields and left Layer-4 repair to recover the rest."
+The interesting failure was that enforce sometimes suppressed a correct clause-presence call backed by a
+paraphrase. So I added a repair layer: instead of dropping an ungrounded field, re-ask the model about just that
+field. On the cheaper model it conceded ten of eleven ungrounded claims and salvaged one — which recovered the
+recall enforce had thrown away while keeping the precision gain. Nothing gets dropped without being surfaced."

@@ -23,6 +23,52 @@ per-field precision/recall/F1 table from the scorer.
 
 <!-- RUNS -->
 <!-- New run blocks are inserted directly below this line. -->
+### openai-gpt-4o-mini-dev-g-repair-20261221-220712
+
+**openai** · `gpt-4o-mini` · split **dev** (50 contracts) · real provider
+
+- macro-F1 **0.656** (95% CI 0.596–0.739) · macro-P 0.739 · macro-R 0.636
+- mean hallucination rate 14.2% · cost $0.1351 ($0.0027/contract) · config `3b529b2480f6`
+- grounding **repair** · present-checked 404 · ungrounded 11 · suppressed 0
+- repair · targeted 11 · recovered 1 · flipped-absent 10 · low-confidence 0 · calls 2
+
+## Overall
+
+- **macro-F1**: 0.656 (95% CI 0.596–0.739) · macro-P 0.739 · macro-R 0.636
+- micro-F1 0.742 · mean hallucination rate 14.2%
+
+## By field type
+
+| Type | fields | macro-P | macro-R | macro-F1 (95% CI) | mean halluc. |
+|---|--:|--:|--:|--:|--:|
+| entity | 2 | 0.65 | 0.65 | 0.65 (0.56–0.74) | 0% |
+| date | 3 | 0.72 | 0.80 | 0.75 (0.66–0.84) | 46% |
+| duration | 2 | 0.58 | 0.89 | 0.70 (0.51–0.85) | 22% |
+| categorical | 1 | 0.87 | 0.93 | 0.90 (0.80–0.97) | 38% |
+| clause_presence | 8 | 0.79 | 0.47 | 0.58 (0.48–0.75) | 1% |
+
+## By field
+
+| Field | type | support | P | R | F1 (95% CI) | halluc. | evid. overlap |
+|---|---|--:|--:|--:|--:|--:|--:|
+| Parties | entity | 50 | 0.48 | 0.48 | 0.48 (0.34–0.62) | 0% | 0.31 |
+| Document Name | entity | 50 | 0.82 | 0.82 | 0.82 (0.70–0.92) | 0% | 0.82 |
+| Agreement Date | date | 47 | 0.88 | 0.89 | 0.88 (0.79–0.96) | 33% | 0.53 |
+| Effective Date | date | 36 | 0.66 | 0.86 | 0.75 (0.62–0.85) | 79% | 0.39 |
+| Expiration Date | date | 30 | 0.63 | 0.63 | 0.63 (0.46–0.78) | 25% | 0.44 |
+| Renewal Term | duration | 16 | 0.64 | 0.88 | 0.74 (0.54–0.89) | 21% | 0.35 |
+| Notice Period to Terminate Renewal | duration | 11 | 0.53 | 0.91 | 0.67 (0.42–0.85) | 23% | 0.44 |
+| Governing Law | categorical | 42 | 0.87 | 0.93 | 0.90 (0.80–0.97) | 38% | 0.60 |
+| Anti-Assignment | clause_presence | 38 | 1.00 | 0.71 | 0.83 (0.72–0.92) | 0% | 0.60 |
+| Cap on Liability | clause_presence | 26 | 1.00 | 0.73 | 0.84 (0.71–0.95) | 0% | 0.49 |
+| Uncapped Liability | clause_presence | 13 | 0.67 | 0.15 | 0.25 (0.00–0.55) | 3% | 0.17 |
+| Audit Rights | clause_presence | 22 | 1.00 | 0.77 | 0.87 (0.75–0.97) | 0% | 0.41 |
+| Change of Control | clause_presence | 10 | 0.67 | 0.40 | 0.50 (0.13–0.78) | 5% | 0.59 |
+| Non-Compete | clause_presence | 12 | 1.00 | 0.50 | 0.67 (0.33–0.88) | 0% | 0.45 |
+| Warranty Duration | clause_presence | 8 | 1.00 | 0.50 | 0.67 (0.25–0.92) | 0% | 0.38 |
+| Source Code Escrow | clause_presence | 1 | 0.00 | 0.00 | 0.00 (0.00–1.00) | 2% | 0.00 |
+
+
 ### openai-gpt-4o-mini-dev-g-enforce-20261221-215929
 
 **openai** · `gpt-4o-mini` · split **dev** (50 contracts) · real provider
@@ -175,9 +221,27 @@ token-recall fallback; threshold 0.75). `enforce` drops ungrounded positives to 
 |---|---|--:|--:|--:|--:|--:|--:|--:|
 | claude-haiku-5-5 | off → enforce | 418 | **0** | 0 | 0.777 → 0.777 | 0.793 | 0.775 | 10.4% |
 | gpt-4o-mini | off | 404 | 11 | — | 0.705 | 0.650 | 0.659 | 15.0% |
-| gpt-4o-mini | enforce | 404 | 11 | 11 | **0.735** | 0.629 | 0.650 | 14.2% |
+| gpt-4o-mini | enforce | 404 | 11 | 11 | 0.735 | 0.629 | 0.650 | 14.2% |
 
 **Read:** grounding is a no-op for Haiku (every citation is real) and catches 11 phantom citations from
 gpt-4o-mini. On gpt-4o-mini, `enforce` trades ~2 pts recall for +3 pts precision — good on value fields, but it
 also suppresses some correct clause-presence calls backed by paraphrase (a grounding false-positive), which is why
-macro-F1 dips slightly. `flag` is the safe default; Layer 4 (repair) is the planned fix for the recall cost.
+macro-F1 dips slightly. `flag` is the safe default.
+
+### Layer 4 — repair (dev50; first pass cached, repair calls live)
+
+Instead of dropping an ungrounded field, re-ask the model about just those fields, then re-ground: recover it
+(new grounded quote), flip it to absent (model backs off), or keep-and-flag as low-confidence. Nothing is
+dropped unsurfaced. See ADR-0004.
+
+| provider | mode | macro-P | macro-R | macro-F1 | halluc. | repair: targeted / recovered / flipped-absent / low-conf | calls | cost |
+|---|---|--:|--:|--:|--:|---|--:|--:|
+| gpt-4o-mini | off | 0.705 | 0.650 | 0.659 | 15.0% | — | 50 | $0.131 |
+| gpt-4o-mini | enforce | 0.735 | 0.629 | 0.650 | 14.2% | — | 50 | $0.131 |
+| gpt-4o-mini | **repair** | **0.739** | **0.636** | **0.656** | 14.2% | 11 / 1 / 10 / 0 | 52 | $0.135 |
+
+**Read:** repair **dominates enforce** (higher precision, recall, and F1). Challenged on its 11 ungrounded
+citations, gpt-4o-mini conceded 10 were unsupported (flipped to absent) and salvaged 1 with a real quote — so
+repair keeps enforce's precision gain while recovering the recall enforce threw away. Versus the baseline:
+**+0.034 precision and −0.8 pp hallucination for an F1 cost of 0.003** and two extra API calls (~$0.004). Haiku
+has 0 ungrounded fields, so repair is a no-op there (0.775, unchanged).

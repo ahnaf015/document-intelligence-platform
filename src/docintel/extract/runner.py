@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 
 from docintel.eval.prediction import ContractPrediction
 from docintel.extract.extractor import Extractor
+from docintel.llm.base import LLMResult
+from docintel.validate.repair import RepairStats
 from docintel.validate.validator import ValidationStats
 
 
@@ -36,6 +38,7 @@ class RunResult:
     predictions: dict[str, ContractPrediction] = field(default_factory=dict)
     calls: list[CallRecord] = field(default_factory=list)
     validation: ValidationStats = field(default_factory=ValidationStats)
+    repair: RepairStats = field(default_factory=RepairStats)
 
     @property
     def total_cost_usd(self) -> float:
@@ -68,21 +71,28 @@ def run_split(
     run.validation.mode = extractor.validator.mode.value
     for i, (contract_id, text) in enumerate(contracts):
         outcome = extractor.extract(contract_id, text)
-        r = outcome.result
-        record = CallRecord(
-            contract_id=contract_id,
-            provider=r.provider,
-            model=r.model,
-            prompt_tokens=r.usage.prompt_tokens,
-            completion_tokens=r.usage.completion_tokens,
-            cost_usd=r.cost_usd,
-            latency_s=r.latency_s,
-            cached=r.cached,
-        )
+        record = _record(contract_id, outcome.result)
         run.predictions[contract_id] = outcome.prediction
         run.calls.append(record)
+        # The repair call (Layer 4) is a second billable call for this contract; account for it too.
+        if outcome.repair_result is not None:
+            run.calls.append(_record(contract_id, outcome.repair_result))
         for verdict in outcome.verdicts:
             run.validation.add(verdict)
+        run.repair.merge(outcome.repair_stats)
         if on_progress is not None:
             on_progress(i, contract_id, record)
     return run
+
+
+def _record(contract_id: str, r: LLMResult) -> CallRecord:
+    return CallRecord(
+        contract_id=contract_id,
+        provider=r.provider,
+        model=r.model,
+        prompt_tokens=r.usage.prompt_tokens,
+        completion_tokens=r.usage.completion_tokens,
+        cost_usd=r.cost_usd,
+        latency_s=r.latency_s,
+        cached=r.cached,
+    )
