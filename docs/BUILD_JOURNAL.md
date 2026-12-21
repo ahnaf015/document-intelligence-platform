@@ -1,0 +1,109 @@
+# Build Journal — Document Intelligence Platform
+
+A chronological record of how this project was built: what we did, what we decided, why, and what we learned.
+Written as raw material for a public write-up. Newest entries at the bottom.
+
+---
+
+## Entry 1 — Kickoff and scoping (2026-12-21)
+
+**What we're building.** A pipeline that takes commercial contracts in as PDFs and returns clean, validated JSON
+records, evaluated against expert labels, deployed as a live demo.
+
+**Dataset: CUAD** (Contract Understanding Atticus Dataset). 510 commercial contracts from SEC EDGAR, 41 clause
+categories, ~13k annotations by lawyers, CC BY 4.0. Chosen because it has labels, so quality can be measured from day one
+instead of judged by eye.
+
+**Key observations before writing code**
+
+1. *CUAD labels are spans, not values.* Gold annotations are highlighted text passages (reading-comprehension format),
+   but our system outputs normalized values (`"governing_law": "Delaware"`). Bridging that gap — normalizers and
+   per-type matching rules — is a core part of the evaluation design, not a detail.
+2. *Precision means "no invented clauses."* Most clause categories are absent from most contracts. The costly error is
+   claiming a clause that isn't there, so we'll report a hallucination rate on clause-absent contracts alongside P/R.
+3. *CUAD PDFs are clean.* They're digitally generated, so a plain text-layer parser will do nearly perfectly and an
+   OCR-vs-multimodal comparison would be uninformative. Decision: build a synthetic degraded ("scanned") subset so the
+   parser study measures something real.
+4. *Structured outputs guarantee shape, not truth.* Validation is layered: shape → semantics → grounding (the evidence
+   quote must exist in the document) → one repair retry.
+5. *Measure before building infrastructure.* First milestone with an LLM is a thin end-to-end slice on CUAD's own text
+   files, scored on day one. Parsers, API, and deployment come after a baseline exists.
+
+**Decisions made**
+
+| Decision | Choice | Why |
+|---|---|---|
+| LLM provider | Pluggable: OpenAI and Anthropic behind one interface | Lets us compare quality/cost/latency instead of assuming; final choice made from harness data |
+| Field types for reporting | entity, date, duration, categorical, clause-presence | Each needs a different matching rule; results break down along the same lines |
+| Demo UX | Add a thin frontend with evidence highlighting | Recruiters won't use Swagger; grounding is the most convincing thing to show |
+| Notes | This journal + ADRs + `results.md` | Every decision traceable; source for the public write-up |
+
+**Next:** review and approve `BUILD_PLAN.md`, then M0 (repo foundations).
+
+---
+
+## Entry 2 — Design discussion: why compare Docling *and* LlamaParse? (2026-12-21)
+
+The parsing study (M5) is not a beauty contest between two tools. Each parser stands for one strategy:
+
+| Parser | Strategy it represents | Cost model | Trade-off |
+|---|---|---|---|
+| pypdf | Read the PDF's embedded text layer | ~free | The baseline. Fails completely on scans (no text layer) |
+| Docling (IBM, open source) | **Build:** self-hosted layout model + OCR, runs on our own compute | Fixed compute, $0 per page | Data never leaves our machine and we control versions. Costs: heavy dependencies (PyTorch, model weights) → big container, slow CPU inference, cold starts |
+| LlamaParse (LlamaIndex, hosted) | **Buy:** managed parsing API, with LLM/VLM-assisted modes | Pay per page | No infrastructure and strong on hard layouts. Costs: documents go to a third party, network latency, per-page spend, vendor dependency |
+| Vision LLM on page images | **Skip parsing:** the model reads the pixels | Most expensive per page | Most robust to messy scans, but slowest and priciest; text is no longer an inspectable intermediate |
+
+So the question the study answers is the real engineering question: *for this document type, at what quality level
+does build beat buy, and when is "skip parsing" worth paying for?*
+
+**What we expect, honestly.** Contracts are mostly prose, with few tables or complex layouts, so the layout
+strengths of Docling and LlamaParse matter less here than they would for invoices or financial reports. On the clean
+CUAD PDFs all three text parsers should land close to pypdf. The differences should show up on the degraded subset,
+where OCR quality, reading order, and header/footer noise decide the result. If the expensive options don't beat the
+cheap ones, that's a valid finding and we'll report it.
+
+**Second-order criteria we'll also record:** whether the parser gives page numbers and bounding boxes (needed for
+evidence highlighting in the demo UI), container size and cold start (Docling inside Cloud Run), and data-privacy
+posture (relevant to real contract workloads).
+
+**Consequence for the architecture:** all parsers sit behind one `Parser` interface and their outputs are cached by
+(document hash, parser), so adding or removing a parser is cheap and parsing cost is paid only once per experiment.
+
+---
+
+## Entry 3 — Portfolio strategy: what *this* project is for (2026-12-21)
+
+This project is not a one-off. It's **Project 1 of a planned 3–4 project portfolio** for a 2027 Applied AI Engineer
+job search. The set, chosen for that target role:
+
+1. **Doc Intelligence** (this one) — extraction + evaluation rigor.
+2. **Enterprise Search / RAG** — the core retrieval skill, the most-asked topic in Applied-AI interviews.
+3. **Multi-Step Agent** — the high-ceiling, differentiating capability.
+4. **Working Backwards** — a bespoke build aimed at 2–3 specific target companies.
+
+(Audio/conversation and self-hosted fine-tuning projects were deliberately deferred: heavier infra, and more
+ML-Engineer than Applied-AI in flavor.)
+
+**The honest risk we're designing around.** These projects come from a popular public list with a YouTube
+following. Many candidates will build the exact same CUAD project with the exact same stack. The *idea* differentiates
+nobody. So the investment goes where the differentiation actually is: honest per-field precision/recall, a
+hallucination rate, a cost-vs-F1 parser curve, and real error analysis. The idea is commodity; the rigor is the moat.
+
+**Decision — clean seams, not a speculative platform.** Every project in the portfolio shares a spine: an eval
+harness, an LLM-provider abstraction, a DuckDB + tracing store, and a Docker/Cloud Run deploy pattern. The tempting
+move is to build a grand shared "platform" on day one. We're explicitly **not** doing that — building an abstraction
+before a second caller exists is speculative generality, and it usually fits the second use badly. Instead we build
+Project 1 with those concerns behind clean module boundaries so they are *extractable*, and we extract the shared
+platform only when Project 2 begins and shows what it genuinely needs (extract-on-second-use / rule of three). The
+restraint is intentional and is itself an interview talking point about avoiding premature abstraction.
+
+**Decision — keep Project 1 lean.** It's difficulty 1/5. Its jobs are: (a) ship clean, measured contract extraction;
+(b) keep the reusable concerns cleanly separated; (c) land one memorable finding; then (d) stop. Polish budget is
+reserved for the harder, more differentiating projects later in the portfolio.
+
+**Plan amendments from this discussion:** added a "shippable at M4" principle (a tagged, standalone, resume-worthy
+version before any parsing/infra work); added recording CUAD's published baselines to M1; set the headline we
+optimize for — *"I can tell you my recall on Change-of-Control clauses, exactly why it trails Governing Law, and what
+each point of accuracy costs."* Plan marked **v1 (approved direction)**.
+
+**Next:** M0 — repository foundations.

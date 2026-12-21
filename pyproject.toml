@@ -1,0 +1,65 @@
+[project]
+name = "docintel"
+version = "0.1.0"
+description = "Document Intelligence Platform — validated, grounded JSON extraction from commercial contracts, measured against CUAD."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "MIT" }
+authors = [{ name = "Mohammed Ahnaf Tajwar" }]
+dependencies = [
+    "pydantic>=2.9",
+    "pydantic-settings>=2.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "pre-commit>=4.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/docintel"]
+
+# ---------------------------------------------------------------------------
+# Tooling
+# ---------------------------------------------------------------------------
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+# A pragmatic-but-strict set: pyflakes, pycodestyle, isort, bugbear, comprehensions,
+# pyupgrade, naming, simplify. Enough to keep the code clean without fighting the linter.
+select = ["E", "F", "I", "B", "C4", "UP", "N", "SIM", "W"]
+ignore = []
+
+[tool.ruff.lint.isort]
+known-first-party = ["docintel"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+disallow_untyped_defs = true
+no_implicit_optional = true
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+addopts = "-ra -q --strict-markers --cov=docintel --cov-report=term-missing"
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["docintel"]

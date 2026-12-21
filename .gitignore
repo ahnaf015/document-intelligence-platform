@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Environments
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Tooling caches
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Data, models, caches — never committed (CUAD is re-downloadable; see scripts/)
+data/
+*.duckdb
+*.duckdb.wal
+.cache/
+outputs/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
