@@ -208,7 +208,34 @@ See the build journal for the before/after._
 
 ## Parser study
 
-_None yet (M5)._
+M5 (dev subset, n=12 shortest contracts). Each parser run on a **clean** copy and a **seeded degraded** copy
+(rendered to images, then skew/blur/low-DPI/noise → image-only PDF). Parse quality (CER vs CUAD text) is scored
+**separately** from downstream extraction F1. See [`ADR-0005`](decisions/ADR-0005-parsing-strategy.md) and the
+chart `parse_study.png`.
+
+| parser | variant | CER | downstream F1 | $/doc | s/doc |
+|---|---|--:|--:|--:|--:|
+| pypdf (text layer) | clean | **0.003** | **0.737** | $0 | 0.04 |
+| pypdf (text layer) | degraded | 1.000 | 0.188 | $0 | 0.00 |
+| tesseract (OCR) | clean | 0.013 | 0.532 | $0 | 6.4 |
+| tesseract (OCR) | degraded | 0.460 | 0.501 | $0 | 12.3 |
+| vision (gpt-4o-mini) | clean | 0.311 | 0.615 | $0.024 | 20.8 |
+| vision (gpt-4o-mini) | degraded | 0.294 | 0.489 | $0.024 | 33.6 |
+
+![Parser cost/quality on clean vs degraded contracts](parse_study.png)
+
+**Read:**
+- **Text layer wins when it exists** — pypdf is near-perfect, free, instant; the degraded (image-only) copy drops
+  its F1 from 0.737 to **0.188** (the text-layer cliff).
+- **CER is not a sufficient proxy** — near-perfect OCR (CER 0.013) still costs ~20 F1 points (0.532 vs 0.737),
+  because small OCR errors land in the extracted spans. Measure downstream F1, not just parse quality.
+- **The cheap multimodal model refuses** — gpt-4o-mini returned *"I can't assist with that"* on **~32–36% of page
+  images**, which is why its CER is ~0.3 even on clean pages; it is also the slowest and only paid parser.
+- **Verdict (OCR vs multimodal):** on degraded docs, OCR matches vision's F1 (0.501 vs 0.489) for free and at half
+  the latency → **default to the text layer, fall back to OCR; vision is not worth its cost here.**
+
+_Caveat: n=12 short contracts — F1 gaps are directional, not tight; degradation is synthetic; vision result is
+specific to gpt-4o-mini at 150 DPI._
 
 ## Validation ablations
 

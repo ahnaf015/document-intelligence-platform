@@ -1,0 +1,7 @@
+parser,variant,n,mean_pages,cer,downstream_f1,cost_per_doc,latency_s
+pypdf,clean,12,4.2,0.0032,0.7371,0.00000,0.036
+pypdf,degraded,12,4.2,1.0000,0.1875,0.00000,0.002
+tesseract,clean,12,4.2,0.0134,0.5318,0.00000,6.441
+tesseract,degraded,12,4.2,0.4596,0.5007,0.00000,12.261
+vision:gpt-4o-mini,clean,12,4.2,0.3106,0.6150,0.02378,20.822
+vision:gpt-4o-mini,degraded,12,4.2,0.2939,0.4886,0.02380,33.590

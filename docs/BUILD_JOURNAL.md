@@ -636,3 +636,59 @@ had been promising (MIT). The build plan stays as-is: it's the plan, and this jo
 With that, Project 1 stands on its own: a tagged repo a stranger can read top-to-bottom and understand both what it
 does and why each decision was made. Next is M5 (the parsing cost/quality study) or Project 2 — but this one is
 done enough to show.
+
+---
+
+## Entry 14 — M5: the parser study, where the obvious winner lost (2026-12-21)
+
+The question M5 answers is the one every document-AI system faces: **which parser?** I built three behind one seam —
+pypdf (text layer), Tesseract (OCR), and gpt-4o-mini (vision) — plus a seeded degradation harness that renders a
+contract to images and adds skew/blur/low-DPI/noise, producing an *image-only* PDF (no text layer) to stand in for
+a scan. Then I ran every parser on a clean and a degraded copy of the same 12 contracts, scoring parse quality
+(character error rate vs CUAD's text) **separately** from the downstream extraction F1 it drives — and cost, and
+latency. Vision calls and degraded PDFs are cached on disk, so the study reruns for free.
+
+| parser | variant | CER | downstream F1 | $/doc | s/doc |
+|---|---|--:|--:|--:|--:|
+| pypdf | clean | 0.003 | 0.737 | $0 | 0.04 |
+| pypdf | degraded | 1.000 | 0.188 | $0 | 0.00 |
+| tesseract | clean | 0.013 | 0.532 | $0 | 6.4 |
+| tesseract | degraded | 0.460 | 0.501 | $0 | 12.3 |
+| vision (gpt-4o-mini) | clean | 0.311 | 0.615 | $0.024 | 20.8 |
+| vision (gpt-4o-mini) | degraded | 0.294 | 0.489 | $0.024 | 33.6 |
+
+### Three findings, and I verified the two surprising ones before believing them
+
+**1. On a text layer, nothing beats reading it.** pypdf: CER 0.003, F1 0.737, free, 0.04 s. The degraded image-only
+copy drops it to F1 0.188 — the text-layer cliff, exactly as designed. That part was expected.
+
+**2. The surprise I had to chase: near-perfect OCR, much worse extraction.** Tesseract read clean pages at CER
+0.013 — essentially perfect — yet downstream F1 was 0.532, a full 20 points below pypdf. That gap next to a 1.3%
+error rate didn't add up, so I pulled the actual text. It *was* near-identical to pypdf's. The lesson isn't that
+OCR failed; it's that **CER is the wrong yardstick**: a handful of OCR slips land in exactly the spans you extract —
+a digit in a date, a character in a party name — and each one kills a field while barely moving the average. This
+is the project's recurring thesis wearing a parser costume: *measure the thing you care about (downstream F1), not
+the convenient proxy (CER).* It's the entire reason I scored them on separate axes.
+
+**3. The bigger surprise: the "modern" multimodal parser was the worst — because it refused.** gpt-4o-mini's CER
+was ~0.3 even on clean pages, which made no sense for a vision model until I read its output: *"I'm sorry, but I
+can't assist with that."* I counted it — **the model refused to transcribe 32–36% of page images** (7 of 12 clean
+docs, 5 of 12 degraded). Its one real virtue is stability (degraded CER ≈ clean CER, unlike the others), but a
+third of pages coming back as a refusal, at $0.024/doc and 20–34 s/doc — the only paid parser and the slowest —
+makes it unusable as a default here.
+
+### The decision (ADR-0005)
+
+Route by whether a usable text layer exists: **read the text layer (pypdf) when it's there; fall back to free OCR
+(Tesseract) when it isn't.** On degraded docs OCR matches vision's F1 (0.501 vs 0.489) at zero dollars and half the
+latency. The spec asked for an "OCR vs multimodal" verdict — here **OCR wins**, cleanly, and the cheap multimodal
+model loses on cost, speed, *and* reliability. A good reminder that the newest tool isn't the default answer; the
+measured one is. Vision keeps its seam (a stronger or refusal-hardened model might change the verdict) but isn't
+routed to.
+
+Caveats I kept visible: n=12 short contracts (F1 gaps are directional), synthetic degradation, and a vision result
+specific to gpt-4o-mini at 150 DPI with a plain transcription prompt.
+
+Code: `docintel.parse` (base seam, pypdf/tesseract/vision parsers, pypdfium2 renderer, seeded `degrade`, `quality`
+CER via rapidfuzz, `study` harness with an on-disk parse cache) behind an optional `parse` extra; `scripts/
+parse_study.py` emits the table, CSV, and chart. 112 tests (CI-safe + data/binary-gated), make check green.
