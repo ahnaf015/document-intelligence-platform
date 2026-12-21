@@ -22,7 +22,10 @@ coverage.xml
 htmlcov/
 
 # Data, models, caches — never committed (CUAD is re-downloadable; see scripts/)
-data/
+# Exception: the locked split manifests under data/splits/ ARE tracked (small, reproducibility-critical).
+/data/**
+!/data/splits/
+!/data/splits/**
 *.duckdb
 *.duckdb.wal
 .cache/

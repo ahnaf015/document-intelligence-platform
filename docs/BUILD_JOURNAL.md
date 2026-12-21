@@ -160,3 +160,65 @@ uv, Python 3.12, deps, ruff lint, ruff format check, mypy strict, pytest all pas
 
 **Next:** M1 — download CUAD, explore it (category frequencies, contract types, doc lengths), record published
 baselines, choose the ~12–15 target fields, and lock the dev/test splits.
+
+---
+
+## Entry 5 — M1: data, exploration, and scoping (2026-12-21)
+
+This is the first milestone with real substance. The goal: understand the data well enough to make — and defend —
+the choices that everything downstream depends on.
+
+### Getting the data reproducibly
+
+CUAD v1 comes from Zenodo (the canonical source): 510 contracts, 41 clause categories, ~13k expert annotations,
+CC BY 4.0, 106 MB. Rather than a manual download, I wrote `scripts/download_cuad.sh` — idempotent, checksum-verified
+(md5 `c38f49…`), extracting into gitignored `data/`. A reviewer can reproduce the exact corpus with one command.
+
+### What the EDA found (`docs/eda_report.md`, via `scripts/eda_cuad.py`)
+
+1. **The positive-rate spread is ideal.** Clauses run from 100% (Parties, Document Name) down to 3% (Source Code
+   Escrow). That full range is what lets us measure the *expensive* error — the model inventing a clause that isn't
+   there — not just recall. This single fact shaped the whole field-selection strategy.
+2. **Every contract fits one 128k-context call** (max ~84.5k est. tokens, p99 ~72k, **zero** over 128k). So
+   full-context single-call extraction is viable corpus-wide on a modern model; chunk-vs-full-context becomes an
+   *experiment* (M6) on the 47 contracts over 32k tokens, not a requirement. Token counts are a ~4-char/token
+   estimate — to be confirmed with a real tokenizer in M3.
+3. **CUAD is dirty in instructive ways.** On a raw filename compare, 12 of 510 contracts don't join to their text
+   (trailing spaces, stray quotes like `.PDF'`, casing, an accented `É`); README and CSV disagree on a category name;
+   one answer-column header is malformed (`- Answer`); PDF extensions are mixed-case. I built a normalization layer
+   (`normalize_key`: Unicode-fold accents, strip extension-plus-junk, keep alphanumerics) that recovers **all 510**.
+   This is exactly the "real data isn't clean" work that separates a rigorous project from a toy, and it's unit-tested.
+
+### Scoping decisions (ADR-0002)
+
+- **16 target fields** across all five types, spanning 100%→3% frequency. Deliberate picks: *Cap on Liability* +
+  *Uncapped Liability* as semantic opposites (tests understanding, not keyword-matching); *Change of Control* (rare,
+  subtle) vs *Governing Law* (common, easy) as the headline "strong-vs-weak" pair; and *Source Code Escrow* (3%) as a
+  deliberate hallucination-stress field. The field registry (`src/docintel/schema/fields.py`) is the typed single
+  source of truth: each field carries its type, CUAD column, description, difficulty, and corpus rate.
+- **Splits: dev 50 / test 150 / pool 310.** Three-way so few-shot exemplars (later) never leak from dev or test.
+  A deterministic 4000-seed search (`scripts/make_splits.py`) picks the split keeping every field's positive rate —
+  and the document-length mix — closest to the corpus. Chosen seed 2825; worst-case test deviation **3.7%**, length
+  buckets near-perfect. Manifests are committed JSON so the split is identical everywhere, including CI, even though
+  the raw data is gitignored. On test we'll report **bootstrapped confidence intervals**, since rare fields have small
+  support and the uncertainty must be shown, not hidden.
+
+### Baselines recorded (`docs/cuad_baselines.md`)
+
+The published CUAD numbers are fine-tuned **span extractors** scored on Jaccard overlap: best AUPR 48.2
+(RoBERTa-large), best Precision@80%Recall 44.0 (DeBERTa-xlarge); no official leaderboard beats these. Crucially, the
+paper does **not** benchmark the Yes/No answers, and our setup is different: a **zero-shot** LLM producing
+**normalized values with grounding**. So these are context, not a target — I'll compare only where the tasks genuinely
+line up, and flag the differences otherwise. (Noted a nuance for interviews: DeBERTa is "best" on precision-at-recall
+but *not* on AUPR, where RoBERTa-large leads — "best" depends on the metric.)
+
+### Engineering state
+
+New typed, tested modules: `docintel.schema.fields` (registry), `docintel.data.cuad` (load + normalize + join),
+`docintel.data.splits` (manifest loader). 22 tests pass (pure-function tests always run; data-dependent ones skip
+when CUAD isn't present, so CI stays green without the dataset). `make check` green: ruff, mypy strict, pytest.
+
+**M1 exit criteria met:** fields + splits committed; EDA findings recorded; baselines recorded; ADR-0002 written.
+
+**Next:** M2 — turn CUAD's label spans into gold records and build the scorer (normalizers + per-type matchers +
+precision/recall/F1 + hallucination rate), fully unit-tested, before any LLM is involved.

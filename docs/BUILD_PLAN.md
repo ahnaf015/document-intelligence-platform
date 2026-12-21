@@ -76,12 +76,12 @@ Document_Intelligence_Platform/
 
 Each milestone has an **exit criterion**: we don't move on until it's met.
 
-### M0 — Foundations
+### M0 — Foundations ✅ complete (2026-12-21)
 - uv project (Python 3.12), ruff, mypy, pytest, pre-commit, GitHub Actions CI, `.env.example`, Makefile.
 - Journal + ADR template.
 - **Exit:** `make check` (lint + types + tests) green locally and in CI.
 
-### M1 — Data & scoping
+### M1 — Data & scoping ✅ complete (2026-12-21)
 - Download CUAD v1 (PDFs, txt, `master_clauses.csv`, SQuAD-style JSON). Record source, license (CC BY 4.0), checksum.
 - EDA: category frequency, positive rate per category, contract-type distribution, doc length in tokens/pages.
 - Choose **~12–15 target fields** covering all five field types (entity, date, duration, categorical, clause-presence),
