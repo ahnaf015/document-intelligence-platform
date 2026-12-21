@@ -23,61 +23,17 @@ per-field precision/recall/F1 table from the scorer.
 
 <!-- RUNS -->
 <!-- New run blocks are inserted directly below this line. -->
-### anthropic-claude-haiku-5-5-dev-20261221-214357
-
-**anthropic** · `claude-haiku-5-5` · split **dev** (50 contracts) · real provider
-
-- macro-F1 **0.712** (95% CI 0.663–0.750) · macro-P 0.718 · macro-R 0.727
-- mean hallucination rate 10.4% · cost $1.2963 ($0.0259/contract) · config `f7719d91f9b8`
-
-## Overall
-
-- **macro-F1**: 0.712 (95% CI 0.663–0.750) · macro-P 0.718 · macro-R 0.727
-- micro-F1 0.752 · mean hallucination rate 10.4%
-
-## By field type
-
-| Type | fields | macro-P | macro-R | macro-F1 (95% CI) | mean halluc. |
-|---|--:|--:|--:|--:|--:|
-| entity | 2 | 0.85 | 0.85 | 0.85 (0.79–0.91) | 0% |
-| date | 3 | 0.65 | 0.66 | 0.65 (0.56–0.74) | 25% |
-| duration | 2 | 0.25 | 0.27 | 0.26 (0.12–0.40) | 7% |
-| categorical | 1 | 0.81 | 0.83 | 0.82 (0.71–0.93) | 12% |
-| clause_presence | 8 | 0.81 | 0.82 | 0.80 (0.72–0.85) | 8% |
-
-## By field
-
-| Field | type | support | P | R | F1 (95% CI) | halluc. | evid. overlap |
-|---|---|--:|--:|--:|--:|--:|--:|
-| Parties | entity | 50 | 0.92 | 0.92 | 0.92 (0.84–0.98) | 0% | 0.29 |
-| Document Name | entity | 50 | 0.78 | 0.78 | 0.78 (0.66–0.88) | 0% | 0.91 |
-| Agreement Date | date | 47 | 0.88 | 0.79 | 0.83 (0.71–0.92) | 0% | 0.44 |
-| Effective Date | date | 36 | 0.64 | 0.81 | 0.72 (0.57–0.83) | 64% | 0.42 |
-| Expiration Date | date | 30 | 0.43 | 0.40 | 0.41 (0.23–0.58) | 10% | 0.51 |
-| Renewal Term | duration | 16 | 0.00 | 0.00 | 0.00 (0.00–0.00) | 9% | 0.36 |
-| Notice Period to Terminate Renewal | duration | 11 | 0.50 | 0.55 | 0.52 (0.22–0.79) | 5% | 0.42 |
-| Governing Law | categorical | 42 | 0.81 | 0.83 | 0.82 (0.71–0.93) | 12% | 0.62 |
-| Anti-Assignment | clause_presence | 38 | 0.97 | 0.97 | 0.97 (0.93–1.00) | 8% | 0.65 |
-| Cap on Liability | clause_presence | 26 | 0.94 | 0.58 | 0.71 (0.53–0.86) | 4% | 0.68 |
-| Uncapped Liability | clause_presence | 13 | 0.62 | 0.62 | 0.62 (0.36–0.80) | 14% | 0.41 |
-| Audit Rights | clause_presence | 22 | 0.96 | 1.00 | 0.98 (0.92–1.00) | 4% | 0.50 |
-| Change of Control | clause_presence | 10 | 0.53 | 0.90 | 0.67 (0.40–0.85) | 20% | 0.64 |
-| Non-Compete | clause_presence | 12 | 0.71 | 1.00 | 0.83 (0.64–0.96) | 13% | 0.58 |
-| Warranty Duration | clause_presence | 8 | 0.80 | 0.50 | 0.62 (0.20–0.89) | 2% | 0.48 |
-| Source Code Escrow | clause_presence | 1 | 1.00 | 1.00 | 1.00 (1.00–1.00) | 0% | 0.45 |
-
-
-### openai-gpt-4o-mini-dev-20261221-203355
+### openai-gpt-4o-mini-dev-20261221-215041
 
 **openai** · `gpt-4o-mini` · split **dev** (50 contracts) · real provider
 
-- macro-F1 **0.632** (95% CI 0.574–0.690) · macro-P 0.682 · macro-R 0.617
+- macro-F1 **0.659** (95% CI 0.598–0.712) · macro-P 0.705 · macro-R 0.650
 - mean hallucination rate 15.0% · cost $0.1309 ($0.0026/contract) · config `3b529b2480f6`
 
 ## Overall
 
-- **macro-F1**: 0.632 (95% CI 0.574–0.690) · macro-P 0.682 · macro-R 0.617
-- micro-F1 0.725 · mean hallucination rate 15.0%
+- **macro-F1**: 0.659 (95% CI 0.598–0.712) · macro-P 0.705 · macro-R 0.650
+- micro-F1 0.745 · mean hallucination rate 15.0%
 
 ## By field type
 
@@ -85,7 +41,7 @@ per-field precision/recall/F1 table from the scorer.
 |---|--:|--:|--:|--:|--:|
 | entity | 2 | 0.65 | 0.65 | 0.65 (0.56–0.74) | 0% |
 | date | 3 | 0.72 | 0.80 | 0.75 (0.66–0.84) | 46% |
-| duration | 2 | 0.40 | 0.63 | 0.48 (0.28–0.65) | 22% |
+| duration | 2 | 0.58 | 0.89 | 0.70 (0.51–0.85) | 22% |
 | categorical | 1 | 0.87 | 0.93 | 0.90 (0.80–0.97) | 38% |
 | clause_presence | 8 | 0.72 | 0.50 | 0.59 (0.49–0.70) | 3% |
 
@@ -98,8 +54,8 @@ per-field precision/recall/F1 table from the scorer.
 | Agreement Date | date | 47 | 0.88 | 0.89 | 0.88 (0.79–0.96) | 33% | 0.53 |
 | Effective Date | date | 36 | 0.66 | 0.86 | 0.75 (0.62–0.85) | 79% | 0.39 |
 | Expiration Date | date | 30 | 0.63 | 0.63 | 0.63 (0.46–0.78) | 25% | 0.44 |
-| Renewal Term | duration | 16 | 0.32 | 0.44 | 0.37 (0.15–0.58) | 21% | 0.35 |
-| Notice Period to Terminate Renewal | duration | 11 | 0.47 | 0.82 | 0.60 (0.33–0.79) | 23% | 0.44 |
+| Renewal Term | duration | 16 | 0.64 | 0.88 | 0.74 (0.54–0.89) | 21% | 0.35 |
+| Notice Period to Terminate Renewal | duration | 11 | 0.53 | 0.91 | 0.67 (0.42–0.85) | 23% | 0.44 |
 | Governing Law | categorical | 42 | 0.87 | 0.93 | 0.90 (0.80–0.97) | 38% | 0.60 |
 | Anti-Assignment | clause_presence | 38 | 1.00 | 0.74 | 0.85 (0.74–0.93) | 0% | 0.57 |
 | Cap on Liability | clause_presence | 26 | 1.00 | 0.77 | 0.87 (0.76–0.96) | 0% | 0.47 |
@@ -111,9 +67,53 @@ per-field precision/recall/F1 table from the scorer.
 | Source Code Escrow | clause_presence | 1 | 0.00 | 0.00 | 0.00 (0.00–1.00) | 4% | 0.00 |
 
 
+### anthropic-claude-haiku-5-5-dev-20261221-215040
 
-_No real-provider runs yet — awaiting API keys. The M3 pipeline is validated end-to-end on a
-mock provider (see the build journal); real OpenAI/Anthropic runs will populate this section._
+**anthropic** · `claude-haiku-5-5` · split **dev** (50 contracts) · real provider
+
+- macro-F1 **0.775** (95% CI 0.725–0.812) · macro-P 0.777 · macro-R 0.793
+- mean hallucination rate 10.4% · cost $1.2963 ($0.0259/contract) · config `f7719d91f9b8`
+
+## Overall
+
+- **macro-F1**: 0.775 (95% CI 0.725–0.812) · macro-P 0.777 · macro-R 0.793
+- micro-F1 0.790 · mean hallucination rate 10.4%
+
+## By field type
+
+| Type | fields | macro-P | macro-R | macro-F1 (95% CI) | mean halluc. |
+|---|--:|--:|--:|--:|--:|
+| entity | 2 | 0.85 | 0.85 | 0.85 (0.79–0.91) | 0% |
+| date | 3 | 0.65 | 0.66 | 0.65 (0.56–0.74) | 25% |
+| duration | 2 | 0.72 | 0.80 | 0.76 (0.58–0.90) | 7% |
+| categorical | 1 | 0.81 | 0.83 | 0.82 (0.71–0.93) | 12% |
+| clause_presence | 8 | 0.81 | 0.82 | 0.80 (0.72–0.85) | 8% |
+
+## By field
+
+| Field | type | support | P | R | F1 (95% CI) | halluc. | evid. overlap |
+|---|---|--:|--:|--:|--:|--:|--:|
+| Parties | entity | 50 | 0.92 | 0.92 | 0.92 (0.84–0.98) | 0% | 0.29 |
+| Document Name | entity | 50 | 0.78 | 0.78 | 0.78 (0.66–0.88) | 0% | 0.91 |
+| Agreement Date | date | 47 | 0.88 | 0.79 | 0.83 (0.71–0.92) | 0% | 0.44 |
+| Effective Date | date | 36 | 0.64 | 0.81 | 0.72 (0.57–0.83) | 64% | 0.42 |
+| Expiration Date | date | 30 | 0.43 | 0.40 | 0.41 (0.23–0.58) | 10% | 0.51 |
+| Renewal Term | duration | 16 | 0.78 | 0.88 | 0.82 (0.65–0.95) | 9% | 0.36 |
+| Notice Period to Terminate Renewal | duration | 11 | 0.67 | 0.73 | 0.70 (0.40–0.92) | 5% | 0.42 |
+| Governing Law | categorical | 42 | 0.81 | 0.83 | 0.82 (0.71–0.93) | 12% | 0.62 |
+| Anti-Assignment | clause_presence | 38 | 0.97 | 0.97 | 0.97 (0.93–1.00) | 8% | 0.65 |
+| Cap on Liability | clause_presence | 26 | 0.94 | 0.58 | 0.71 (0.53–0.86) | 4% | 0.68 |
+| Uncapped Liability | clause_presence | 13 | 0.62 | 0.62 | 0.62 (0.36–0.80) | 14% | 0.41 |
+| Audit Rights | clause_presence | 22 | 0.96 | 1.00 | 0.98 (0.92–1.00) | 4% | 0.50 |
+| Change of Control | clause_presence | 10 | 0.53 | 0.90 | 0.67 (0.40–0.85) | 20% | 0.64 |
+| Non-Compete | clause_presence | 12 | 0.71 | 1.00 | 0.83 (0.64–0.96) | 13% | 0.58 |
+| Warranty Duration | clause_presence | 8 | 0.80 | 0.50 | 0.62 (0.20–0.89) | 2% | 0.48 |
+| Source Code Escrow | clause_presence | 1 | 1.00 | 1.00 | 1.00 (1.00–1.00) | 0% | 0.45 |
+
+
+_Superseded pre-fix runs (strict duration matcher, macro-F1 0.712 / 0.632) were removed from this
+report after the Entry-10 duration-normalizer fix; they remain in `data/docintel.duckdb` for provenance.
+See the build journal for the before/after._
 
 ## Parser study
 

@@ -62,12 +62,29 @@ class TestNormalizeDuration:
         assert normalize_duration("successive 1 year") == 365
         assert normalize_duration("Successive 1 year") == 365
 
+    def test_spelled_out_numbers(self) -> None:
+        # Models write terms in prose; "two-year" must read the same as "2 years".
+        assert normalize_duration("successive two-year terms") == 730
+        assert normalize_duration("three (3) years") == 1095
+        assert normalize_duration("ninety (90) days") == 90
+
+    def test_number_glued_to_unit_by_punctuation(self) -> None:
+        # Real failures from the dev run: a digit separated from its unit by ")" or "-".
+        assert normalize_duration("successive terms of one (1) year each") == 365
+        assert normalize_duration("successive 5-year terms") == 1825
+        assert normalize_duration("successive 12-month periods") == 360
+
+    def test_digit_echo_agrees_with_word(self) -> None:
+        # "one (1) year" carries both a word and its numeral; result is unambiguous.
+        assert normalize_duration("successive periods of one (1) year") == 365
+
     def test_perpetual(self) -> None:
         assert normalize_duration("perpetual") == PERPETUAL
 
     def test_non_duration_is_none(self) -> None:
         assert normalize_duration("7/22/2019; 7/22/2022") is None
         assert normalize_duration("") is None
+        assert normalize_duration("subject to satisfactory performance") is None
 
 
 class TestNormalizeJurisdiction:

@@ -95,6 +95,39 @@ _US_STATE_ABBR: Final = {
     "dc": "district of columbia",
 }
 
+# Spelled-out cardinals, so a term written in prose ("two-year", "ninety days")
+# reads the same as its numeral form. Contracts rarely exceed these; larger
+# counts almost always appear as a digit echo, e.g. "one hundred eighty (180)".
+_NUM_WORDS: Final = {
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "eleven": 11,
+    "twelve": 12,
+    "thirteen": 13,
+    "fourteen": 14,
+    "fifteen": 15,
+    "sixteen": 16,
+    "seventeen": 17,
+    "eighteen": 18,
+    "nineteen": 19,
+    "twenty": 20,
+    "thirty": 30,
+    "forty": 40,
+    "fifty": 50,
+    "sixty": 60,
+    "seventy": 70,
+    "eighty": 80,
+    "ninety": 90,
+}
+
 _MONTHS: Final = {
     "jan": 1,
     "feb": 2,
@@ -194,7 +227,13 @@ def normalize_duration(raw: str | None) -> int | str | None:
         return None
     if "perpetual" in text:
         return PERPETUAL
-    m = re.search(r"(\d+(?:\.\d+)?)\s*(day|week|month|year|yr)s?", text)
+    # Fold punctuation to spaces so a number glued to its unit by ")" or "-"
+    # ("one (1) year", "12-month") still exposes a "<number> <unit>" pair.
+    text = re.sub(r"[^a-z0-9 ]", " ", text)
+    # Spell out cardinals, so "two year" reads as "2 year". A word that also has
+    # a digit echo (one (1) year -> "1 1 year") is harmless: the unit's numeral wins.
+    text = re.sub(r"\b[a-z]+\b", lambda m: str(_NUM_WORDS.get(m.group(0), m.group(0))), text)
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(day|week|month|year|yr)s?\b", text)
     if not m:
         return None
     count = float(m.group(1))

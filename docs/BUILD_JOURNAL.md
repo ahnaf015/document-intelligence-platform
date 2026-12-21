@@ -466,3 +466,62 @@ Both cheap-tier providers now have a real, reproducible dev50 baseline persisted
 score, and both tables live in `results.md`. This closes the M3 comparison. **Next: M4 — validation layers**
 (evidence-quote grounding, type/enum checks, the relative-date distinction), measured as an ablation against *both*
 baselines, with Renewal Term normalization as the first concrete target.
+
+---
+
+## Entry 10 — M4 begins: the "0.00" field was the eval lying again (2026-12-21)
+
+Opened M4 by doing the error analysis I'd flagged, not by writing validation code — I pulled the actual Renewal
+Term predictions next to gold for the Haiku run (`present` rows only). The F1 0.00 made no sense next to a ~9%
+hallucination rate: a model that isn't fabricating but scores zero is a *matching* failure, not an extraction one.
+The pairs confirmed it instantly:
+
+| CUAD gold | model predicted | truth |
+|---|---|---|
+| `successive 1 year` | `successive terms of one (1) year each` | same |
+| `successive 2 years` | `successive two-year terms` | same |
+| `3 years` | `three (3) years` | same |
+| `successive 5 years` | `successive 5-year terms` | same |
+| `succesive 1 year` *(gold typo)* | `successive 12-month periods` | same (12mo ≈ 1yr) |
+
+The model was *right*. `normalize_duration` was wrong, in two concrete ways I could point at:
+
+1. **No spelled-out cardinals.** `two-year` has no digit, so it returned `None` and fell through to strict text
+   equality — an automatic miss against `2 years`.
+2. **Punctuation glued the number to its unit.** The parser wanted `<number><space><unit>`, but real text writes
+   `one (1) year` and `12-month` — a `)` or `-` sits between the digit and the unit, so even the digit-bearing
+   cases failed to parse.
+
+### The fix, and why it isn't cheating
+
+Two changes to the single shared normalizer (`eval/normalize.py`), test-first: fold punctuation to spaces before
+parsing, and map English cardinals (one…twenty, plus tens) to digits. Both are standard, pre-registerable text
+normalizations — they don't look at *which* contract or *which* provider they help, so this isn't fitting the
+matcher to the answer key. Because the matcher and (soon) the M4 output-validation layer both call this one
+function, the fix lands in both places at once — the "normalized formats" half of M4 Layer 2, grounded in a real
+failure instead of a guess.
+
+### The honest before/after (re-scored from cache, $0 — no new API calls)
+
+Every response was already in the content-addressed cache, so re-running only re-applied the scorer:
+
+| | Renewal Term F1 | overall macro-F1 |
+|---|--:|--:|
+| claude-haiku-5-5 | **0.00 → 0.82** | 0.712 → **0.775** |
+| gpt-4o-mini | 0.37 → **0.74** | 0.632 → **0.659** |
+
+So the real cheap-tier gap is **0.775 vs 0.659** (Haiku +0.12), slightly *wider* than before the fix — the strict
+matcher had been flattering gpt-4o-mini by zeroing both models equally on durations. And the fix is honest in the
+other direction too: gpt-4o-mini's duration **hallucination stays at 22%** (vs Haiku's 7%) — a real quality gap the
+blanket zero had hidden. The superseded 0.712/0.632 runs are pruned from `results.md` (they were an eval bug, not a
+different experiment) but kept in DuckDB for provenance.
+
+### Lesson (the recurring one)
+
+This is the third time a scary-looking number turned out to be a measurement artifact (15% date "hallucination" in
+Entry 8, then this). The pattern is becoming the project's thesis: **you cannot trust an aggregate metric you
+haven't drilled into.** Every surprising cell in the table earns a look at the raw rows before it earns a conclusion.
+
+**Next in M4:** Layer 3 (grounding) — require the evidence quote to fuzzy-match the source contract text, flag the
+field when it doesn't; then Layer 4 (one repair retry on validation failure). Each measured as an ablation against
+these corrected 0.775 / 0.659 baselines. ADR-0004 will record the validation strategy.
