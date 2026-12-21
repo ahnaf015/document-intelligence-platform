@@ -366,3 +366,59 @@ moment keys are in `.env`.
 **Next:** drop `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` into `.env`, run the dev split on a cheap model from each
 provider, and land the first real per-field table + cost-vs-F1 comparison in `results.md`. Then M4: the validation
 layers (evidence-quote grounding, type/enum checks) that turn raw extraction into *trustworthy* extraction.
+
+---
+
+## Entry 8 — M3: the first real numbers, and why the headline metric lied (2026-12-21)
+
+Keys in `.env`, and the pipeline ran for real: **gpt-4o-mini, zero-shot, one full-context call per contract**,
+the full 50-contract dev split. First result:
+
+> **macro-F1 0.632** (95% CI 0.574–0.690) · macro-P 0.682 · macro-R 0.617 · mean hallucination **15.0%**
+> cost **$0.13 total** ($0.0026/contract) · ~9s/contract · 2/50 served from cache (the smoke-test contracts —
+> the cross-run cache works)
+
+0.63 zero-shot across 16 deliberately-varied fields with the cheapest model is an honest, unflashy baseline.
+The *shape* is the interesting part:
+
+- **Clause-presence fields: high precision, lower recall, ~0% hallucination.** Audit Rights P1.00/R0.86,
+  Cap on Liability P1.00/R0.77, Anti-Assignment P1.00/R0.74. When this model asserts a clause exists, it's
+  almost always right; it just misses some. Conservative and trustworthy.
+- **Date fields: the opposite** — high recall, but high "hallucination" (Effective Date 79%, Governing Law 38%,
+  Agreement Date 33%). The model eagerly fills date fields in.
+- **Parties F1 0.48** despite being in every contract — a surprise I'm flagging for error analysis (is it the
+  model, or my strict name-set matcher?).
+
+### The headline hallucination number was misleading — and finding that out is the whole point
+
+15% sounds alarming. So I did what the metric exists to make possible: I pulled the actual predictions on the
+contracts where gold says the field is *absent* but the model said *present*. For `effective_date` (the worst, 79%),
+here's what the model actually "hallucinated":
+
+- `value="upon execution"` — a real, relative effective date.
+- `value="the date of last signing"`, evidence: *"effective as of the date of last signing (\"Effective Date\")"* —
+  the model literally quoted the contract's defined Effective Date.
+
+These aren't fabrications. The model is **correctly extracting relative/defined effective dates that CUAD's gold
+doesn't record**, because CUAD's `-Answer` column only captures a concrete *calendar* date. So a large part of the
+"hallucination" on date fields is a **gold-definition artifact**, not the model inventing facts.
+
+That's the most valuable thing I learned today, and it cuts two ways:
+
+1. **A raw metric can lie.** If I'd put "15% hallucination" in the README and stopped, I'd have been wrong about my
+   own system. You have to read the errors. (The clause-presence hallucination rates — ~0–5% — *are* trustworthy,
+   because "is this clause present" has no relative-vs-absolute ambiguity.)
+2. **It sharpens M4.** The validation layer shouldn't just check "did the model cite a real quote" (it did here); it
+   should distinguish *"present, but as a relative/forward reference"* from *"a concrete calendar date"*, and the
+   results write-up needs an explicit CUAD-gold caveat for the date fields.
+
+### What this run is and isn't
+
+It's a real, reproducible baseline (config hash recorded, every prediction and score in DuckDB, table in
+`results.md`). It is **not** the final number: it's one cheap model, zero-shot, no validation layer, and — as above —
+the date metrics carry a known gold caveat. The job of M4–M6 is to move this honestly: add validation, add the
+parser study, then a single locked test-set run at the end.
+
+**Still pending:** the Anthropic half of the comparison (needs the key; code is ready). **Next:** M4 — validation
+layers (evidence-quote grounding against the source text; type/enum checks; the relative-date distinction this run
+surfaced), measured as an ablation against this 0.632 baseline.
