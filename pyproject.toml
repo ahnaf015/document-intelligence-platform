@@ -29,6 +29,17 @@ obs = [
     "openinference-instrumentation-openai>=0.1",
     "openinference-instrumentation-anthropic>=0.1",
 ]
+# Parsing study (M5): PDF text-layer, page rendering + degradation, OCR, and CER scoring.
+# Optional so the core install and the test suite never need them. OCR also needs the
+# system `tesseract` binary (e.g. `sudo apt install tesseract-ocr`).
+parse = [
+    "pypdf>=5.1",
+    "pypdfium2>=4.30",
+    "pillow>=11.0",
+    "numpy>=2.1",
+    "rapidfuzz>=3.10",
+    "pytesseract>=0.3.13",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -72,6 +83,8 @@ module = [
     "phoenix.*",
     "openinference.*",
     "opentelemetry.*",
+    "pypdfium2.*",
+    "pytesseract.*",
 ]
 ignore_missing_imports = true
 
