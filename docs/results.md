@@ -3,6 +3,26 @@
 Every evaluation run, including the ones that didn't work. Newest at the top within each section.
 Numbers are the source of truth for the README and the write-up.
 
+## Final results — held-out test set (n=150), touched once
+
+The test split was locked from the start and run **once**, with the config chosen on dev (zero-shot, one
+full-context call per contract, grounding in `flag` mode so scores equal the baseline). These are the reported
+numbers; the dev figures below them are the development estimates they validate.
+
+| model | split | macro-F1 (95% CI) | macro-P | macro-R | halluc. | ungrounded citations | $/contract |
+|---|---|--:|--:|--:|--:|--:|--:|
+| **claude-haiku-5-5** | **test (150)** | **0.741 (0.694–0.770)** | 0.733 | 0.768 | 12.1% | **0 / 1234** | $0.026 |
+| claude-haiku-5-5 | dev (50) | 0.775 (0.725–0.812) | 0.777 | 0.793 | 10.4% | 0 / 418 | $0.026 |
+| gpt-4o-mini | test (150) | 0.654 (0.609–0.685) | 0.673 | 0.666 | 15.5% | 60 / 1202 | $0.003 |
+| gpt-4o-mini | dev (50) | 0.659 (0.598–0.712) | 0.705 | 0.650 | 15.0% | 11 / 404 | $0.003 |
+
+**Read:** the system generalizes — Haiku slips 0.034 dev→test (CIs overlap), gpt-4o-mini is within 0.005. The
+model gap holds on held-out data (+0.087). And the grounding trust signal held perfectly: **0 of 1234 Haiku
+citations were ungrounded** on the test set. Strongest test fields (Haiku): Anti-Assignment 0.97, Audit Rights
+0.90, Governing Law / Agreement Date 0.86–0.87, Parties 0.85. Weakest: Uncapped Liability 0.53, Expiration Date
+0.59, Warranty Duration 0.60 — rare clauses and the date-gold caveat. Not comparable to CUAD's fine-tuned span
+baselines (different task; see below).
+
 ## Reference: published CUAD baselines
 
 See [`cuad_baselines.md`](cuad_baselines.md). Best published (fine-tuned span extractors, different task):
@@ -23,6 +43,96 @@ per-field precision/recall/F1 table from the scorer.
 
 <!-- RUNS -->
 <!-- New run blocks are inserted directly below this line. -->
+### openai-gpt-4o-mini-test-g-flag-20261222-021018
+
+**openai** · `gpt-4o-mini` · split **test** (150 contracts) · real provider
+
+- macro-F1 **0.654** (95% CI 0.609–0.685) · macro-P 0.673 · macro-R 0.666
+- mean hallucination rate 15.5% · cost $0.3797 ($0.0025/contract) · config `3b529b2480f6`
+- grounding **flag** · present-checked 1202 · ungrounded 60 · suppressed 0
+
+## Overall
+
+- **macro-F1**: 0.654 (95% CI 0.609–0.685) · macro-P 0.673 · macro-R 0.666
+- micro-F1 0.711 · mean hallucination rate 15.5%
+
+## By field type
+
+| Type | fields | macro-P | macro-R | macro-F1 (95% CI) | mean halluc. |
+|---|--:|--:|--:|--:|--:|
+| entity | 2 | 0.66 | 0.66 | 0.66 (0.61–0.71) | 0% |
+| date | 3 | 0.72 | 0.75 | 0.73 (0.68–0.78) | 51% |
+| duration | 2 | 0.47 | 0.79 | 0.58 (0.48–0.67) | 22% |
+| categorical | 1 | 0.77 | 0.79 | 0.78 (0.71–0.85) | 10% |
+| clause_presence | 8 | 0.70 | 0.59 | 0.63 (0.54–0.68) | 5% |
+
+## By field
+
+| Field | type | support | P | R | F1 (95% CI) | halluc. | evid. overlap |
+|---|---|--:|--:|--:|--:|--:|--:|
+| Parties | entity | 150 | 0.46 | 0.46 | 0.46 (0.39–0.54) | 0% | 0.31 |
+| Document Name | entity | 150 | 0.85 | 0.85 | 0.85 (0.80–0.91) | 0% | 0.87 |
+| Agreement Date | date | 138 | 0.83 | 0.85 | 0.84 (0.78–0.89) | 58% | 0.56 |
+| Effective Date | date | 107 | 0.62 | 0.78 | 0.69 (0.61–0.77) | 70% | 0.37 |
+| Expiration Date | date | 101 | 0.72 | 0.63 | 0.67 (0.59–0.75) | 24% | 0.42 |
+| Renewal Term | duration | 46 | 0.54 | 0.65 | 0.59 (0.47–0.71) | 12% | 0.34 |
+| Notice Period to Terminate Renewal | duration | 30 | 0.41 | 0.93 | 0.57 (0.43–0.68) | 32% | 0.36 |
+| Governing Law | categorical | 121 | 0.77 | 0.79 | 0.78 (0.71–0.86) | 10% | 0.56 |
+| Anti-Assignment | clause_presence | 105 | 0.99 | 0.85 | 0.91 (0.87–0.95) | 2% | 0.52 |
+| Cap on Liability | clause_presence | 84 | 0.97 | 0.67 | 0.79 (0.71–0.86) | 3% | 0.37 |
+| Uncapped Liability | clause_presence | 30 | 0.27 | 0.13 | 0.18 (0.05–0.33) | 9% | 0.13 |
+| Audit Rights | clause_presence | 61 | 0.92 | 0.77 | 0.84 (0.76–0.91) | 4% | 0.37 |
+| Change of Control | clause_presence | 35 | 0.64 | 0.46 | 0.53 (0.38–0.68) | 8% | 0.39 |
+| Non-Compete | clause_presence | 32 | 0.69 | 0.56 | 0.62 (0.47–0.76) | 7% | 0.37 |
+| Warranty Duration | clause_presence | 23 | 0.67 | 0.52 | 0.59 (0.39–0.76) | 5% | 0.36 |
+| Source Code Escrow | clause_presence | 4 | 0.43 | 0.75 | 0.55 (0.00–0.86) | 3% | 0.78 |
+
+
+### anthropic-claude-haiku-5-5-test-g-flag-20261222-015122
+
+**anthropic** · `claude-haiku-5-5` · split **test** (150 contracts) · real provider
+
+- macro-F1 **0.741** (95% CI 0.694–0.770) · macro-P 0.733 · macro-R 0.768
+- mean hallucination rate 12.1% · cost $3.7133 ($0.0248/contract) · config `f7719d91f9b8`
+- grounding **flag** · present-checked 1234 · ungrounded 0 · suppressed 0
+
+## Overall
+
+- **macro-F1**: 0.741 (95% CI 0.694–0.770) · macro-P 0.733 · macro-R 0.768
+- micro-F1 0.781 · mean hallucination rate 12.1%
+
+## By field type
+
+| Type | fields | macro-P | macro-R | macro-F1 (95% CI) | mean halluc. |
+|---|--:|--:|--:|--:|--:|
+| entity | 2 | 0.83 | 0.83 | 0.83 (0.79–0.87) | 0% |
+| date | 3 | 0.71 | 0.71 | 0.71 (0.66–0.76) | 34% |
+| duration | 2 | 0.66 | 0.78 | 0.71 (0.61–0.80) | 7% |
+| categorical | 1 | 0.86 | 0.88 | 0.87 (0.81–0.93) | 7% |
+| clause_presence | 8 | 0.72 | 0.76 | 0.72 (0.63–0.78) | 9% |
+
+## By field
+
+| Field | type | support | P | R | F1 (95% CI) | halluc. | evid. overlap |
+|---|---|--:|--:|--:|--:|--:|--:|
+| Parties | entity | 150 | 0.85 | 0.85 | 0.85 (0.79–0.90) | 0% | 0.31 |
+| Document Name | entity | 150 | 0.81 | 0.81 | 0.81 (0.75–0.87) | 0% | 0.84 |
+| Agreement Date | date | 138 | 0.91 | 0.82 | 0.86 (0.80–0.91) | 8% | 0.48 |
+| Effective Date | date | 107 | 0.62 | 0.74 | 0.67 (0.59–0.75) | 53% | 0.45 |
+| Expiration Date | date | 101 | 0.60 | 0.58 | 0.59 (0.49–0.68) | 39% | 0.52 |
+| Renewal Term | duration | 46 | 0.59 | 0.65 | 0.62 (0.49–0.75) | 6% | 0.40 |
+| Notice Period to Terminate Renewal | duration | 30 | 0.73 | 0.90 | 0.81 (0.69–0.90) | 8% | 0.46 |
+| Governing Law | categorical | 121 | 0.86 | 0.88 | 0.87 (0.81–0.93) | 7% | 0.60 |
+| Anti-Assignment | clause_presence | 105 | 0.97 | 0.97 | 0.97 (0.94–0.99) | 7% | 0.71 |
+| Cap on Liability | clause_presence | 84 | 0.98 | 0.51 | 0.67 (0.56–0.76) | 2% | 0.57 |
+| Uncapped Liability | clause_presence | 30 | 0.50 | 0.57 | 0.53 (0.36–0.67) | 14% | 0.37 |
+| Audit Rights | clause_presence | 61 | 0.88 | 0.93 | 0.90 (0.85–0.96) | 9% | 0.50 |
+| Change of Control | clause_presence | 35 | 0.64 | 0.86 | 0.73 (0.61–0.83) | 15% | 0.56 |
+| Non-Compete | clause_presence | 32 | 0.56 | 0.91 | 0.69 (0.56–0.80) | 19% | 0.53 |
+| Warranty Duration | clause_presence | 23 | 0.65 | 0.57 | 0.60 (0.41–0.76) | 6% | 0.41 |
+| Source Code Escrow | clause_presence | 4 | 0.60 | 0.75 | 0.67 (0.00–1.00) | 1% | 0.56 |
+
+
 ### openai-gpt-4o-mini-dev-g-repair-20261221-220712
 
 **openai** · `gpt-4o-mini` · split **dev** (50 contracts) · real provider

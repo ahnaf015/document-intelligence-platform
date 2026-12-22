@@ -15,18 +15,18 @@ first model call, and every claim below is an ablation you can reproduce.
 
 ## Headline results
 
-16 target fields across 5 types, zero-shot, one full-context call per contract, on the 50-contract dev split.
-Two cheap-tier models, same pipeline, same prompt:
+16 target fields across 5 types, zero-shot, one full-context call per contract. Scores on the **held-out 150-contract
+test set** (locked from the start, run once); two cheap-tier models, same pipeline, same prompt:
 
-| Model | macro-F1 (95% CI) | macro-P | macro-R | hallucination | cost / contract |
-|---|--:|--:|--:|--:|--:|
-| `claude-haiku-5-5` | **0.775** (0.73–0.81) | 0.78 | 0.79 | 10.4% | $0.0259 |
-| `gpt-4o-mini` | 0.659 (0.60–0.71) | 0.71 | 0.65 | 15.0% | $0.0026 |
+| Model | macro-F1 (95% CI) | macro-P | macro-R | hallucination | ungrounded citations | cost / contract |
+|---|--:|--:|--:|--:|--:|--:|
+| `claude-haiku-5-5` | **0.741** (0.69–0.77) | 0.73 | 0.77 | 12.1% | **0 / 1234** | $0.0259 |
+| `gpt-4o-mini` | 0.654 (0.61–0.69) | 0.67 | 0.67 | 15.5% | 60 / 1202 | $0.0026 |
 
-The interesting number isn't the F1 — it's the **10× cost gap for +0.12 F1**, and what the error analysis showed
-underneath it. (Dev-split numbers; the 150-contract test set is held out for a single final run. These are
-zero-shot value-extraction scores and are **not** comparable to CUAD's fine-tuned span-detection baselines — see
-[`docs/cuad_baselines.md`](docs/cuad_baselines.md).)
+The interesting number isn't the F1 — it's the **10× cost gap for ~+0.09 F1**, that the dev→test drop was tiny
+(Haiku 0.775→0.741, gpt-4o-mini 0.659→0.654, so no overfitting), and that **Haiku never once cited text that wasn't
+in the contract** across 1234 held-out fields. These are zero-shot value-extraction scores and are **not**
+comparable to CUAD's fine-tuned span-detection baselines — see [`docs/cuad_baselines.md`](docs/cuad_baselines.md).
 
 ## Why eval rigor is the point: three times a metric lied
 

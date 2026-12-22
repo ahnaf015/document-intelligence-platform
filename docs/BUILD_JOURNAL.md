@@ -692,3 +692,38 @@ specific to gpt-4o-mini at 150 DPI with a plain transcription prompt.
 Code: `docintel.parse` (base seam, pypdf/tesseract/vision parsers, pypdfium2 renderer, seeded `degrade`, `quality`
 CER via rapidfuzz, `study` harness with an on-disk parse cache) behind an optional `parse` extra; `scripts/
 parse_study.py` emits the table, CSV, and chart. 112 tests (CI-safe + data/binary-gated), make check green.
+
+---
+
+## Entry 15 — The locked test set, touched once (2026-12-22)
+
+From day one the rule was: iterate on dev, and touch the 150-contract test split exactly **once**, for the final
+number, with the config already decided — so the test score can't be fished for. Today was that run. Config fixed
+in advance: zero-shot, one full-context call per contract, `claude-haiku-5-5` as the headline (chosen on dev),
+grounding in `flag` mode (reports ungrounded citations without changing the score). I did **not** re-ablate the
+validation layers on test — that would spend the held-out set on analysis it isn't for.
+
+| model | dev (50) | **test (150)** | Δ |
+|---|--:|--:|--:|
+| claude-haiku-5-5 | 0.775 | **0.741** (CI 0.694–0.770) | −0.034 |
+| gpt-4o-mini | 0.659 | **0.654** (CI 0.609–0.685) | −0.005 |
+
+**It generalized.** Haiku slipped 0.034 — within the overlapping CIs, and test150 is the larger, tighter sample,
+so 0.741 is the number I trust. gpt-4o-mini barely moved (−0.005). The model gap held on held-out data (+0.087),
+and so did the cost story ($0.026 vs $0.003 per contract). A small dev→test drop is the honest, expected shape:
+dev was mildly optimistic, not overfit.
+
+The result I'm happiest about isn't the F1 — it's the grounding. On dev, Haiku had **0 ungrounded citations out of
+418**; I wondered if that was luck on a small sample. On test it was **0 out of 1234**. The claim "when this model
+cites the contract, the quote is really there" now stands on 1234 held-out fields, not a lucky fifty. gpt-4o-mini
+ran ~5% ungrounded (60/1202), consistent with dev — which is exactly why it's the model that needs the repair layer
+and Haiku doesn't.
+
+Per-field on test (Haiku), the shape from dev persisted: strong on Anti-Assignment (0.97), Audit Rights (0.90),
+Governing Law and Agreement Date (0.86–0.87), Parties (0.85); weak on the rare clauses (Uncapped Liability 0.53,
+Warranty Duration 0.60) and Expiration Date (0.59). The date "hallucination" stayed in the 34–53% range — still the
+CUAD relative-vs-calendar-date gold artifact, not fabrication.
+
+**The number to report:** macro-F1 **0.741** on 150 held-out CUAD contracts, zero-shot, cheap tier, with a
+trustworthy ~7–9% clause-hallucination rate and zero ungrounded citations, at ~2.6¢/contract. That is the system's
+performance, measured the way the whole project argued you have to: once, on data it never tuned against.
