@@ -23,6 +23,24 @@ citations were ungrounded** on the test set. Strongest test fields (Haiku): Anti
 0.59, Warranty Duration 0.60 — rare clauses and the date-gold caveat. Not comparable to CUAD's fine-tuned span
 baselines (different task; see below).
 
+### Date-metric lens (test150 Haiku, re-scored from stored predictions, $0)
+
+CUAD's gold records only concrete calendar dates, so a model that correctly extracts a *relative* date ("upon
+execution") on a contract CUAD left blank is scored as a hallucination. The **relative-forgiving** lens treats
+those as out of CUAD's scope (neither credited nor penalized); gold-present cases stay strict. Run with
+`scripts/date_metric.py` (`docintel.eval.date_lens`).
+
+| date field | gold-absent | relative-on-absent | strict F1 → forgiving | hallucination strict → forgiving |
+|---|--:|--:|--:|--:|
+| Agreement Date | 12 | 0 | 0.863 → 0.863 | 8% → 8% |
+| **Effective Date** | 43 | 23 | 0.672 → **0.745** | **53% → 0%** |
+| Expiration Date | 49 | 16 | 0.590 → 0.641 | 39% → 6% |
+
+**Read:** effective-date "hallucination" is **entirely the gold artifact** — 53% strict, **0% real** once relative
+dates aren't penalized; the model wasn't inventing dates, CUAD's gold is incomplete. Agreement Date is **unchanged**
+(no relative-date artifact) — the lens is a principled diagnostic, not a number-pump. Aggregate effect is honest and
+small: date-type macro-F1 0.708 → 0.750, overall macro-F1 **0.741 → 0.748** (+0.008, since dates are 3 of 16 fields).
+
 ## Reference: published CUAD baselines
 
 See [`cuad_baselines.md`](cuad_baselines.md). Best published (fine-tuned span extractors, different task):

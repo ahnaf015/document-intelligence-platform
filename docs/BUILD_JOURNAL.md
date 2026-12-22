@@ -772,3 +772,39 @@ The honest answer to "can we make it better?": the single most promising lever t
 real remaining gains are in the **ruler**, not the model — chiefly segmenting the date metric (much of Effective/
 Expiration "error" is the known CUAD calendar-vs-relative-date gold artifact), which would raise the reported date
 numbers *honestly* without trading anything. That's the next lever worth pulling.
+
+---
+
+## Entry 17 — Fixing the ruler: how much of the date "error" was never real (2026-12-22)
+
+The prompt experiment said the model is fine; the remaining weakness was the *metric*. CUAD's date columns record
+only concrete **calendar** dates, but contracts constantly define dates *relatively* ("upon execution", "the date
+of last signing"), and the model extracts those correctly. The strict scorer counts a relative date on a
+CUAD-blank contract as a hallucination. So I built a second lens (`docintel.eval.date_lens`): identical to the
+scorer, except a *gold-absent* contract where the model's value doesn't parse as a calendar date is treated as out
+of CUAD's scope — not credited, not penalized. Gold-present cases stay strict (a relative answer where a real
+calendar date exists is still a miss). It re-scores the **stored** test150 predictions — no model calls, no
+touching the held-out set, $0.
+
+| date field | gold-absent | relative-on-absent | strict F1 → forgiving | halluc strict → forgiving |
+|---|--:|--:|--:|--:|
+| Agreement Date | 12 | 0 | 0.863 → 0.863 | 8% → 8% |
+| Effective Date | 43 | 23 | 0.672 → 0.745 | **53% → 0%** |
+| Expiration Date | 49 | 16 | 0.590 → 0.641 | 39% → 6% |
+
+**Effective-date hallucination was 53% strict and 0% real.** Every one of the 23 "hallucinations" was a grounded
+relative date CUAD's gold doesn't record. The model wasn't inventing dates — the gold is incomplete, exactly as
+Entry 8 argued, now quantified on held-out data. Expiration Date is mostly the same artifact (39% → 6%, small real
+residual). And the control worked: **Agreement Date didn't move at all** (0 relative-on-absent) — agreement dates
+are written as calendar dates, so there's no artifact to forgive. That's the test that the lens is a principled
+diagnostic and not just a knob that inflates numbers: it only touches the fields that actually have the problem.
+
+The aggregate effect is deliberately honest and small — date-type macro-F1 0.708 → 0.750, overall macro-F1 0.741 →
+**0.748** (+0.008, because dates are 3 of 16 fields). I'm *not* promoting 0.748 to the headline; 0.741 stays the
+reported number under the locked methodology (ADR-0003). The value here isn't the +0.008 — it's that the scary part
+of the story, the double-digit date "hallucination," is now shown to be a gold artifact rather than a trust problem,
+with the number to prove it. That's the whole thesis one more time: when a metric looks alarming, the senior move is
+to segment it until you know what it's actually measuring.
+
+Code: `docintel.eval.date_lens` (pure, tested) + `scripts/date_metric.py` (re-scores any stored run from DuckDB).
+121 tests, make check green.
