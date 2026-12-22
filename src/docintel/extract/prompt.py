@@ -13,10 +13,20 @@ Design choices worth defending in an interview:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 from docintel.schema.fields import TARGET_FIELDS, FieldSpec
 
-_SYSTEM = """You are a meticulous contracts analyst. You extract structured facts from a single \
+
+class PromptVariant(StrEnum):
+    """Which system-prompt policy to use for the precision/recall trade (ablated in Journal Entry 16)."""
+
+    PRECISION = "precision"  # one uniform precision bias (original)
+    BALANCED = "balanced"  # field-type-aware: strict on values, thorough on clause presence
+
+
+# Shared head: the rules that don't depend on the precision/recall policy.
+_HEAD = """You are a meticulous contracts analyst. You extract structured facts from a single \
 commercial contract and you NEVER invent information.
 
 Rules:
@@ -25,12 +35,27 @@ Rules:
 - When present, set present=true and copy a short VERBATIM quote from the contract into evidence_quote \
 (exact substring, not a paraphrase).
 - For value: give the fact itself (a date, the party names, a duration, the governing jurisdiction). \
-For yes/no clause-presence fields, value may be null — presence is the answer.
+For yes/no clause-presence fields, value may be null — presence is the answer."""
+
+# Original policy: one precision bias for every field.
+_PRECISION_TAIL = """
 - Prefer precision over recall: an unsupported answer is worse than admitting the field is absent."""
 
+# Field-type-aware policy: keep the precision bias on *values*, but ask for thoroughness on *clause presence*,
+# where the real loss was recall (the clause is there, phrased indirectly, and the model stayed silent).
+_BALANCED_TAIL = """
+- For VALUE fields (entity, date, duration, categorical): prefer precision — extract a value only when it is \
+clearly stated, and never guess. An unsupported value is worse than admitting absence.
+- For CLAUSE-PRESENCE (yes/no) fields: be thorough — these clauses are often embedded in dense sections and \
+rarely carry a matching heading. Mark present whenever the contract substantively addresses the matter (and \
+cite the governing text); mark absent only when the contract is genuinely silent. For these fields, \
+missing a clause that is present is the costly error."""
 
-def build_system_prompt() -> str:
-    return _SYSTEM
+_SYSTEM = _HEAD + _PRECISION_TAIL  # unchanged from the original, byte-for-byte
+
+
+def build_system_prompt(variant: PromptVariant = PromptVariant.PRECISION) -> str:
+    return _HEAD + (_BALANCED_TAIL if variant is PromptVariant.BALANCED else _PRECISION_TAIL)
 
 
 def _field_guide(fields: tuple[FieldSpec, ...]) -> str:

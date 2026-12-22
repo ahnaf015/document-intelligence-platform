@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 from docintel.eval.prediction import ContractPrediction
 from docintel.extract.cache import ResponseCache
-from docintel.extract.prompt import build_system_prompt, build_user_prompt
+from docintel.extract.prompt import PromptVariant, build_system_prompt, build_user_prompt
 from docintel.llm.base import LLMProvider, LLMResult
 from docintel.obs.tracing import Tracer, noop_tracer
 from docintel.schema.extraction import extraction_model, extraction_to_prediction
@@ -40,13 +40,14 @@ class Extractor:
         tracer: Tracer | None = None,
         validator: Validator | None = None,
         repairer: Repairer | None = None,
+        prompt_variant: PromptVariant = PromptVariant.PRECISION,
     ):
         self._provider = provider
         self._cache = cache
         self._tracer = tracer or noop_tracer()
         self._validator = validator or Validator()
         self._repairer = repairer
-        self._system = build_system_prompt()
+        self._system = build_system_prompt(prompt_variant)
         self._schema = extraction_model()
 
     @property

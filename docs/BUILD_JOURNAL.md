@@ -727,3 +727,48 @@ CUAD relative-vs-calendar-date gold artifact, not fabrication.
 **The number to report:** macro-F1 **0.741** on 150 held-out CUAD contracts, zero-shot, cheap tier, with a
 trustworthy ~7–9% clause-hallucination rate and zero ungrounded citations, at ~2.6¢/contract. That is the system's
 performance, measured the way the whole project argued you have to: once, on data it never tuned against.
+
+---
+
+## Entry 16 — Can we make it better? The prompt experiment that said "you already did" (2026-12-22)
+
+Looking at the per-field test numbers, the clearest *model* (not metric) weakness was recall on clause-presence:
+Cap on Liability sat at P 0.98 / R 0.51 — the clause is there, the model misses half. And the cause was staring
+back from our own system prompt: *"Prefer precision over recall: an unsupported answer is worse than admitting the
+field is absent."* We told it to be conservative. So I added a **field-type-aware** variant (`--prompt balanced`):
+keep the precision bias on *values*, but ask for thoroughness on *clause presence*, where missing a present clause
+is the costly error. Hypothesis pre-registered: clause recall up, without blowing up clause hallucination.
+
+Ran it on dev Haiku against the precision baseline (0.775):
+
+| metric | precision | balanced | Δ |
+|---|--:|--:|--:|
+| macro-F1 | 0.775 | 0.766 | −0.009 |
+| macro-P | 0.777 | 0.735 | −0.042 |
+| macro-R | 0.793 | 0.830 | +0.037 |
+| hallucination | 10.4% | 15.4% | +5.0 pp |
+| clause-presence recall | 0.82 | 0.89 | +0.07 |
+| clause-presence halluc | 8% | 14% | +6 pp |
+
+**The hypothesis was confirmed mechanically and rejected as an improvement.** Recall jumped exactly where predicted
+(Change of Control R 0.40 → 1.00, Uncapped Liability 0.62 → 0.92), but it bought that recall by giving back precision
+and nearly doubling clause hallucination. Net macro-F1 was flat (−0.009, within noise). The prompt didn't find a
+better point; it slid *along* the precision/recall frontier.
+
+The sophisticated wrinkle: grounding still reported **0/451 ungrounded** on the balanced run. So the new errors are
+**grounded hallucinations** — the model cites real contract text but misjudges whether it *constitutes* the clause
+(it starts seeing Change-of-Control language everywhere; 35% hallucination on that field). **Layer-3 grounding is
+structurally blind to this** — it checks that the quote exists, not that the clause call is right. A useful limit of
+the grounding idea to know.
+
+**Decision: keep `precision` as the default; retain `balanced` as a documented option.** For contract intelligence,
+where a confident wrong answer costs more than a miss, the original operating point was already the right one — and
+now I can prove it instead of asserting it. `balanced` stays for recall-sensitive uses (e.g. "surface every contract
+that *might* contain a change-of-control clause for a human to review"), where catching everything matters more than
+being right the first time. The experiment is reproducible via `--prompt {precision,balanced}` (it's in the config
+hash), so the frontier is a knob, not a guess.
+
+The honest answer to "can we make it better?": the single most promising lever turned out to confirm the design. The
+real remaining gains are in the **ruler**, not the model — chiefly segmenting the date metric (much of Effective/
+Expiration "error" is the known CUAD calendar-vs-relative-date gold artifact), which would raise the reported date
+numbers *honestly* without trading anything. That's the next lever worth pulling.
