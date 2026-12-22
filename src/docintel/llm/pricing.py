@@ -27,6 +27,7 @@ _PRICES: dict[str, Price] = {
     "gpt-4.1": Price(2.00, 8.00),
     # Anthropic
     "claude-haiku-5-5": Price(1.00, 5.00),
+    "claude-sonnet-5-6": Price(3.00, 15.00),
     "claude-sonnet-5-5": Price(3.00, 15.00),
     "claude-3-5-haiku-latest": Price(0.80, 4.00),
     "claude-3-5-sonnet-latest": Price(3.00, 15.00),

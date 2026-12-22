@@ -28,6 +28,16 @@ The interesting number isn't the F1 — it's the **10× cost gap for ~+0.09 F1**
 in the contract** across 1234 held-out fields. These are zero-shot value-extraction scores and are **not**
 comparable to CUAD's fine-tuned span-detection baselines — see [`docs/cuad_baselines.md`](docs/cuad_baselines.md).
 
+### Cost/quality curve — bigger isn't better
+
+Four models on dev, F1 vs $/contract:
+
+![Model cost/quality curve](docs/model_curve.png)
+
+**gpt-4o is Pareto-dominated by Haiku** — lower F1 (0.756 vs 0.775) at higher cost ($0.044 vs $0.026). The knee is
+Haiku (≈93% of Sonnet's F1 at ⅓ the cost); Sonnet (0.831) is the ceiling for a premium mode. The recommendation is
+to ship Haiku and skip the "frontier" OpenAI model — a conclusion you only reach by measuring, not assuming.
+
 ## Why eval rigor is the point: three times a metric lied
 
 The whole project is an argument that **you cannot trust an aggregate metric you haven't drilled into.** Four

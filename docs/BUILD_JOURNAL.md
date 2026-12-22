@@ -808,3 +808,45 @@ to segment it until you know what it's actually measuring.
 
 Code: `docintel.eval.date_lens` (pure, tested) + `scripts/date_metric.py` (re-scores any stored run from DuckDB).
 121 tests, make check green.
+
+---
+
+## Entry 18 — The cost/quality curve, where the frontier model lost (2026-12-22)
+
+We'd benchmarked only the cheap tier. To answer the question a hiring manager actually asks — *is it worth paying
+more?* — I ran two step-ups on dev (gpt-4o-mini → gpt-4o, Haiku → claude-sonnet-5-6) and plotted F1 against
+$/contract. Both model IDs smoke-tested first (names drift; gpt-4o priced, added `claude-sonnet-5-6` to the pricing
+table). The four points:
+
+| model | macro-F1 | clause-presence halluc | ungrounded | $/contract |
+|---|--:|--:|--:|--:|
+| gpt-4o-mini | 0.659 | 2.7% | 11/404 | $0.0026 |
+| gpt-4o | 0.756 | 5.0% | 0/398 | $0.0443 |
+| claude-haiku-5-5 | 0.775 | 8.1% | 0/418 | $0.0259 |
+| claude-sonnet-5-6 | 0.831 | 8.8% | 0/450 | $0.0819 |
+
+Three findings, and the first is the fun one:
+
+**gpt-4o is Pareto-dominated by Haiku.** It scores *lower* (0.756 vs 0.775) at *higher* cost ($0.044 vs $0.026).
+On the plot it sits down-and-to-the-right of Haiku — strictly worse on both axes. The "frontier" model is the wrong
+choice here, and I'd never have known without measuring. A clean rebuttal to "just use the biggest model."
+
+**The knee is Haiku.** It captures ~93% of Sonnet's F1 at a third of the cost, with clean grounding. That's the
+model you ship. Sonnet is the real ceiling (0.831) but costs 3.2× Haiku for +0.056 F1 — a premium mode for
+high-stakes extraction, not a default.
+
+**Capability didn't buy trust in the naive way.** The scary overall hallucination numbers (Sonnet 15%) are mostly
+the date-gold artifact — Sonnet's high recall finds more relative dates CUAD omits. On the clean clause-presence
+signal, all four sit in a tight 2.7–8.8% band, with the cheaper, lower-recall models *slightly more conservative*.
+And grounding was clean (0 ungrounded) for every model except the cheapest — stepping up from gpt-4o-mini is what
+fixes its one real weakness (11/404 phantom citations).
+
+**Recommendation:** ship Haiku (the knee); offer Sonnet as a premium high-accuracy mode; skip gpt-4o entirely. This
+stayed on dev, so the reported 0.741 is untouched — promoting a new default would mean one clean validation on the
+reserved `pool310`, never test150. Code: `scripts/model_curve.py` (reads baseline dev runs from DuckDB, draws the
+curve). make check green.
+
+That closes the "can we make it better?" arc: a model lever (prompt — confirmed the design), a ruler lever (date
+lens — proved the artifact), and a ceiling lever (this curve — showed the knee and dethroned the frontier model).
+The honest conclusion across all three: the system was already at a well-chosen operating point, and now I can say
+exactly *why*, with the numbers to back each call.
