@@ -7,6 +7,7 @@ also works on a brand-new contract in production — not just on the eval split.
 - **Layer 3 (grounding)** is here: does the model's cited quote actually appear in the source contract?
 """
 
+from docintel.validate.consistency import Violation, check_consistency
 from docintel.validate.grounding import GROUNDING_MIN, grounding_score, is_grounded, prepare_source
 from docintel.validate.repair import Repairer, RepairOutcome, RepairStats
 from docintel.validate.validator import (
@@ -25,6 +26,8 @@ __all__ = [
     "Repairer",
     "ValidationStats",
     "Validator",
+    "Violation",
+    "check_consistency",
     "grounding_score",
     "is_grounded",
     "prepare_source",

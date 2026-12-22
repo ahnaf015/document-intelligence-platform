@@ -17,17 +17,21 @@ free. Repair is the only validation layer that spends tokens, and only on the ha
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
 from docintel.eval.prediction import ContractPrediction, FieldPrediction
-from docintel.extract.cache import ResponseCache
-from docintel.extract.prompt import RepairTarget, build_repair_prompt, build_system_prompt
 from docintel.llm.base import LLMProvider, LLMResult
 from docintel.obs.tracing import Tracer, noop_tracer
 from docintel.schema.extraction import extraction_submodel
 from docintel.schema.fields import TARGET_FIELDS
 from docintel.validate.grounding import GROUNDING_MIN, grounding_score, prepare_source
+
+# Imported lazily inside methods to break the extract <-> validate package import cycle
+# (extract.extractor imports validate.repair, and these live in extract).
+if TYPE_CHECKING:
+    from docintel.extract.cache import ResponseCache
 
 _SPEC_BY_KEY = {f.key: f for f in TARGET_FIELDS}
 
@@ -69,6 +73,8 @@ class Repairer:
         tracer: Tracer | None = None,
         minimum: float = GROUNDING_MIN,
     ):
+        from docintel.extract.prompt import build_system_prompt
+
         self._provider = provider
         self._cache = cache
         self._tracer = tracer or noop_tracer()
@@ -82,6 +88,8 @@ class Repairer:
         prediction: ContractPrediction,
         ungrounded_keys: tuple[str, ...],
     ) -> RepairOutcome:
+        from docintel.extract.prompt import RepairTarget, build_repair_prompt
+
         keys = tuple(k for k in ungrounded_keys if k in prediction.fields and k in _SPEC_BY_KEY)
         if not keys:
             return RepairOutcome(prediction=prediction)

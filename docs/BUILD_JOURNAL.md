@@ -850,3 +850,33 @@ That closes the "can we make it better?" arc: a model lever (prompt — confirme
 lens — proved the artifact), and a ceiling lever (this curve — showed the knee and dethroned the frontier model).
 The honest conclusion across all three: the system was already at a well-chosen operating point, and now I can say
 exactly *why*, with the numbers to back each call.
+
+---
+
+## Entry 19 — Technique 1 of N: cross-field consistency checks (a real guardrail, a small lever)
+
+Shifting from "raise F1" to "make the output trustworthy," the cheapest move is pure domain logic: some
+combinations of extracted values are *impossible* regardless of how well each field grounds. `validate.consistency`
+checks the unambiguous ones — an expiration date before the effective date, a renewal term of ≤0 or >100 years —
+with no model call and no gold. A violation means at least one field is wrong.
+
+Measured on the stored predictions (no re-run, $0):
+
+- **test150 Haiku: 0 / 150 contracts violated** — and gpt-4o-mini test150 also 0. The model's extractions are
+  internally consistent on the held-out set.
+- **But on dev (50) every model fires 1–2 `expiration_before_effective`** — Haiku 1, gpt-4o 1, Sonnet 2. The check
+  isn't dead; the test split just happens to be clean.
+
+The one dev case is the point of the whole idea. Haiku extracted `effective_date = 1997-11-05` (correctly quoting
+*"effective as of November 5, 1997"*) and `expiration_date = 1997-09-30`, citing *"until the termination date
+specified in Exhibit A."* **Grounding passed** — that quote is really in the contract — but the extracted date is
+*before* the effective date, which is impossible. So the consistency check caught a wrong value that grounding
+structurally cannot: the quote is real, the value is nonsense in context.
+
+**Verdict — does it meet the goal?** As a *trust guardrail*: yes. It catches a class of error (grounded-but-
+impossible) nothing else in the stack can, for free, and the right action is to flag the implicated fields for
+review — exactly the trust-first posture. As an *F1 lever*: no — ~1–2 per 50 contracts on dev, 0 on test, so it
+doesn't move the headline. That's the honest shape of this technique: **cheap insurance, not a step change.** Keep
+it as a validator a pipeline (or the future API) applies to each record; don't expect it to raise the number.
+`docintel.validate.consistency` (pure, tested). 126 tests, make check green. Next technique: calibrated confidence
+/ selective prediction — the one aimed squarely at the usefulness ceiling.
