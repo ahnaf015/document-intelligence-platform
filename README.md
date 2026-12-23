@@ -15,6 +15,13 @@ legal labels: precision, recall, hallucination rate, and the dollar cost of each
 > grounded check, and a side-by-side comparison with the expert label. (Free hosting tier, so the first load after a
 > quiet period can take 30 to 50 seconds to wake up.)
 
+## Demo
+
+[![Watch the walkthrough](docs/demo_poster.png)](docs/demo.mp4)
+
+A 90-second walkthrough of the dashboard: the held-out results, the grounding and expert-label checks, and the cost
+and calibration views. Click the image to play.
+
 ## What this is, in plain terms
 
 Most company data lives in documents, not databases, and turning it into structured records is easy to start and hard
