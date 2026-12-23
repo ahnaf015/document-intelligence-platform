@@ -31,6 +31,7 @@ from docintel.eval import build_gold_set, score  # noqa: E402
 from docintel.eval.prediction import GoldField  # noqa: E402
 from docintel.extract import Extractor, ResponseCache, run_split  # noqa: E402
 from docintel.extract.fewshot import build_examples_block, mine_exemplars  # noqa: E402
+from docintel.extract.glossary import build_glossary_block  # noqa: E402
 from docintel.extract.prompt import PromptVariant, build_system_prompt  # noqa: E402
 from docintel.llm import build_provider  # noqa: E402
 from docintel.obs import setup_tracing  # noqa: E402
@@ -136,6 +137,18 @@ def main() -> int:
         action="store_true",
         help="Prepend one mined exemplar per field from the reserved pool310 split (few-shot).",
     )
+    ap.add_argument(
+        "--glossary",
+        action="store_true",
+        help="Inject the per-field contract-vocabulary glossary (domain context engineering).",
+    )
+    ap.add_argument(
+        "--glossary-scope",
+        default="all",
+        choices=["all", "clause"],
+        help="Which fields get a glossary note: all, or clause-presence only (where it helps recall "
+        "without over-steering value fields). Only meaningful with --glossary.",
+    )
     ap.add_argument("--notes", default="", help="Free-text note stored with the run.")
     args = ap.parse_args()
 
@@ -180,6 +193,14 @@ def main() -> int:
         exemplars = mine_exemplars(pool)
         fewshot_block = build_examples_block(exemplars)
         print(f"Few-shot: {len(exemplars)} exemplars from {len(pool)} pool contracts.")
+    glossary_block = ""
+    if args.glossary:
+        gloss_fields = TARGET_FIELDS
+        if args.glossary_scope == "clause":
+            gloss_fields = tuple(f for f in TARGET_FIELDS if f.field_type is FieldType.CLAUSE_PRESENCE)
+        glossary_block = build_glossary_block(gloss_fields)
+        print(f"Glossary: contract-vocabulary block injected (scope={args.glossary_scope}, "
+              f"{len(gloss_fields)} fields).")
     validator = Validator(mode)
     repairer = Repairer(provider, cache=cache, tracer=tracer) if mode is GroundingMode.REPAIR else None
     extractor = Extractor(
@@ -190,6 +211,7 @@ def main() -> int:
         repairer=repairer,
         prompt_variant=variant,
         fewshot_examples=fewshot_block,
+        glossary=glossary_block,
     )
 
     print(f"Running {args.provider} ({provider.model}) on {len(contracts)} contracts from '{args.split}'...")
@@ -202,13 +224,21 @@ def main() -> int:
     report = score(run.predictions, gold_set)
 
     # Identify the run.
-    config_hash = _config_hash(args.provider, provider.model, settings, variant, fewshot_block)
+    config_hash = _config_hash(
+        args.provider, provider.model, settings, variant, fewshot_block, glossary_block
+    )
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     label = provider.model if args.provider != "mock" else f"mock-{args.mock_mode}"
     grounding_tag = f"-g-{args.grounding}" if args.grounding != "off" else ""
     prompt_tag = f"-p-{args.prompt}" if args.prompt != "precision" else ""
     fewshot_tag = "-fewshot" if args.fewshot else ""
-    run_id = f"{args.provider}-{label}-{args.split}{grounding_tag}{prompt_tag}{fewshot_tag}-{stamp}"
+    glossary_tag = ""
+    if args.glossary:
+        glossary_tag = "-glossary" + (f"-{args.glossary_scope}" if args.glossary_scope != "all" else "")
+    run_id = (
+        f"{args.provider}-{label}-{args.split}"
+        f"{grounding_tag}{prompt_tag}{fewshot_tag}{glossary_tag}-{stamp}"
+    )
 
     o = report.overall
     v = run.validation
@@ -297,7 +327,9 @@ def _noop_responder(system: str, user: str) -> dict[str, object]:  # noqa: ARG00
     return {}
 
 
-def _config_hash(provider: str, model: str, settings, variant: PromptVariant, fewshot: str) -> str:  # noqa: ANN001
+def _config_hash(  # noqa: ANN001
+    provider: str, model: str, settings, variant: PromptVariant, fewshot: str, glossary: str = ""
+) -> str:
     h = hashlib.sha256()
     schema_json = str(extraction_model().model_json_schema())
     for part in (
@@ -307,6 +339,7 @@ def _config_hash(provider: str, model: str, settings, variant: PromptVariant, fe
         f"{settings.max_output_tokens}",
         build_system_prompt(variant),
         fewshot,
+        glossary,
         schema_json,
     ):
         h.update(part.encode("utf-8"))

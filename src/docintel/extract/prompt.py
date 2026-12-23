@@ -68,15 +68,25 @@ def _field_guide(fields: tuple[FieldSpec, ...]) -> str:
 
 
 def build_user_prompt(
-    contract_text: str, fields: tuple[FieldSpec, ...] = TARGET_FIELDS, examples: str = ""
+    contract_text: str,
+    fields: tuple[FieldSpec, ...] = TARGET_FIELDS,
+    examples: str = "",
+    glossary: str = "",
 ) -> str:
-    """The user message: the field guide, optional few-shot examples, then the full contract text."""
+    """The user message: field guide, optional glossary + few-shot examples, then the contract text.
+
+    ``glossary`` is the optional contract-vocabulary block (see ``extract.glossary``) — on/off ablatable
+    domain context engineering. It sits right after the field guide so the model reads the vocabulary
+    before it sees any exemplars or the contract itself.
+    """
+    glossary_section = f"{glossary}\n\n" if glossary else ""
     examples_section = f"{examples}\n\n" if examples else ""
     return (
         "Extract the following fields from the contract below. "
         "Return one object per field key, each with present / value / evidence_quote / page.\n\n"
         "FIELDS:\n"
         f"{_field_guide(fields)}\n\n"
+        f"{glossary_section}"
         f"{examples_section}"
         "CONTRACT:\n"
         '"""\n'

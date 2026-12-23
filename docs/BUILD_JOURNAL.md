@@ -1059,3 +1059,69 @@ the fields it was designed for), and a lot on usefulness (confidence/selective p
 dev-vs-test gap that keeps the first number honest.** The test set has now been touched twice, deliberately; that is
 its budget spent. Code: `--fewshot` on `run_extraction.py` (mines pool310, folds into the config hash + run id).
 134 tests, make check green.
+
+---
+
+## Entry 24 — Context engineering: a clause-vocabulary glossary, and why I scoped it
+
+The brief has one requirement the pipeline only *half* answered: *"documents carry their own vocabulary ... you'll
+need good context engineering skills."* I'd been leaning on the model's priors plus the one-line field descriptions.
+So I built an explicit **per-field contract-vocabulary glossary** (`src/docintel/extract/glossary.py`): not a reword
+of "what is this field," but *"what does this clause look like in the wild, and how do I tell it from its
+neighbours"* — the synonyms it hides behind (`in no event shall ... exceed` for a liability cap) and the
+disambiguations models conflate (notice-to-terminate-**renewal** vs. a general termination notice; uncapped
+liability = the *carve-outs* to a cap, not a second cap; governing *law* vs. venue/forum). Wired as a clean on/off
+block (`--glossary`) so its effect is an ablation, not an unfalsifiable "we improved the prompt." I measured it on
+**gpt-4o-mini** — the weaker model, where the senior prior says domain context should matter most (a frontier model
+with stronger priors will see less).
+
+**First result: a wash (+0.003), and the wash was the interesting part.** The +0.003 overall hid two opposing
+forces. The glossary *worked exactly where designed* — clause-presence recall, the fields where recognising an
+indirectly-phrased clause with no matching heading is the whole problem:
+
+- Uncapped Liability **+0.21 recall**, Anti-Assignment **+0.21 recall**, Non-Compete **+0.17**, Cap on Liability
+  **+0.12 recall**, Warranty Duration +0.12. Hypothesis confirmed: domain vocabulary helps a weak model find
+  clauses it was otherwise blind to.
+
+…and *backfired on value fields*, where the extra instruction over-steered:
+
+- **Effective Date −0.276 F1** — the worst. My note "extract the relative phrase verbatim when no calendar date is
+  given" made the model *more* eager to emit relative dates, which CUAD gold marks absent → hallucination 93%. The
+  glossary **amplified a gold artifact I already knew about** (Entry 8/17).
+- Parties −0.10 (the "full legal names" note changed output form, penalised by the strict name-set matcher),
+  Governing Law −0.09 ("don't report venue" cost real recall), Notice-to-terminate −0.15.
+
+**The losses weren't random — they were my disambiguation notes over-constraining a weak model on fields where it
+already knew the value shape.** This is the *same lesson as the balanced-prompt ablation (Entry 16)*: field-type
+matters, and uniform treatment is wrong. So I scoped the glossary to **clause-presence fields only**
+(`--glossary-scope clause`) and re-ran:
+
+| gpt-4o-mini, dev50 | macro-F1 | macro-P | halluc. |
+|---|--:|--:|--:|
+| zero-shot baseline | 0.659 | 0.705 | ~15% |
+| glossary, all fields | 0.662 | 0.723 | 20.8% |
+| glossary, **clause only** | **0.695** | **0.769** | 16.2% |
+
+**The wash became a +0.036 gain.** Scoping kept the clause-presence wins (Non-Compete +0.17, Warranty +0.14, Change
+of Control +0.13, Anti-Assignment +0.10, Uncapped +0.05) and returned the value fields to baseline (Effective Date
+−0.28 → −0.02, Governing Law back to 0.897, Parties −0.10 → +0.04). Precision rose to 0.769 and hallucination fell.
+A couple of value fields still wobble ±0.04–0.06 from prompt cross-talk (any added text shifts the whole
+generation) — honest dev noise at n=50.
+
+**Verdict.** The glossary is a **real, cheap, generalizable recall lever — but only where recognition is the
+bottleneck.** Context engineering isn't free: *more instruction is more steering, and steering cuts both ways.*
+Apply domain vocabulary to clause-presence (where the model must recognise a clause it can't see), not to value
+fields (where it already knows the shape and extra rules only over-constrain it). This **closes the brief's
+"document vocabulary / context engineering" requirement as a measured, field-type-aware choice** — not "we told the
+model about contracts," but "we measured which fields domain context helps, found it's clause recognition, scoped it
+there, and can show the +0.036 and the value-field regression it avoids." I did **not** spend on a full Haiku run:
+the weak-model result is the informative one, and the frontier prior predicts a smaller effect. Dev-only, no
+test-set touch (budget spent). Code: `--glossary [--glossary-scope all|clause]`, folded into the config hash + run
+id. 139 tests, make check green.
+
+**Five-technique scorecard (final):** #1 consistency = small guardrail · #2 confidence = ships the product (the big
+usefulness win) · #3 verifier = review-flag, fold into confidence · #4 few-shot = accuracy win (+0.022 held-out) ·
+**#5 glossary = clause-presence recall lever (+0.036 dev, when scoped by field type).** The through-line: levers
+that *trade* (enforce, balanced prompt, verifier-as-gate, glossary-on-value-fields) don't beat the operating point;
+levers that add real signal *where the bottleneck actually is* (few-shot on liability clauses, glossary on clause
+presence, confidence everywhere) do.
