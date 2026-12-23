@@ -966,3 +966,56 @@ Scorecard: consistency = guardrail (small) · confidence = ships the product (bi
 best folded into confidence, not a standalone gate.** The pattern across all three: the levers that *trade* (enforce,
 balanced prompt, verifier-as-gate) don't beat the operating point; the ones that make quality *actionable*
 (confidence, and the verifier *as a flag into* confidence) are what move the use case.
+
+---
+
+## Entry 22 — Technique 4 of N: few-shot, and the result that proved me wrong
+
+I expected few-shot to wash out — the model's already strong, the contracts are long, examples are expensive.
+Built it anyway, the lean way: mine **one worked exemplar per field from the reserved `pool310` split** (a real
+gold evidence span → its correct answer, ~900 tokens total) and prepend it to the prompt. Dev and test stay clean
+because the examples come only from pool. Ran it on dev Haiku against the zero-shot baseline (0.775).
+
+It didn't wash out. It was the biggest accuracy move of the whole arc:
+
+| | zero-shot | few-shot | Δ |
+|---|--:|--:|--:|
+| macro-F1 | 0.775 | **0.838** | +0.063 |
+| precision | 0.777 | 0.811 | +0.034 |
+| recall | 0.793 | 0.881 | +0.088 |
+| hallucination | 10.4% | 14.1% | +3.7 pp |
+| $/contract | $0.026 | $0.028 | +~10% |
+
+And the gains landed **exactly** on the fields I'd diagnosed as the real (non-artifact) weaknesses: **Cap on
+Liability recall 0.58 → 0.77** (F1 0.71 → 0.85), Expiration Date 0.41 → 0.63, Governing Law 0.82 → 0.95, Warranty
+recall 0.50 → 0.75, Renewal Term 0.82 → 0.91. Showing the model what each clause looks like fixed the under-recall.
+
+### The part that reframes the cost/quality curve
+
+In Entry 18 I concluded the accuracy ceiling was ~0.83, reachable only by paying for Sonnet. **That was wrong.**
+Few-shot Haiku (0.838) **matches zero-shot Sonnet (0.831) at a third of the cost** ($0.028 vs $0.082/contract) — on
+the cost/quality plot, few-shot Haiku Pareto-dominates the frontier model. The lever that broke the ceiling wasn't a
+bigger model; it was a cheap model shown 16 examples. That is the most useful single lesson here: *before you pay
+for scale, pay for context.*
+
+### Honest about the trade
+
+Not free and not pure. Hallucination rose (10.4 → 14.1%) — partly the date-gold artifact (more recall → more
+relative dates CUAD omits), partly real over-eagerness: **Non-Compete regressed 0.83 → 0.71** as its precision fell
+to 0.58. So it's a strong net-positive trade, not a free lunch; a more diverse exemplar set (the 16 came mostly from
+one pool contract) or per-field tuning might trim the regressions. And 0.838 vs 0.831 is within dev-noise (±~0.04),
+so the claim is "*reaches* Sonnet-level," not "beats."
+
+### Status and the open decision
+
+This is a **dev** ablation (examples from pool, scored on dev — a fair, uncontaminated measurement). To promote
+0.838 to a *reported* number would require re-running the locked **test150** with few-shot — a second, deliberate
+touch of the held-out set, which is a decision to make explicitly, not drift into. For now the reported system
+number stays the zero-shot test150 **0.741**; few-shot is a validated dev result and a strong candidate for the
+default config. Code: `docintel.extract.fewshot` (mine + render), `build_user_prompt(examples=...)` + an
+`Extractor(fewshot_examples=...)` seam, `scripts/fewshot_eval.py`. 134 tests, make check green.
+
+**Final scorecard (can we make it better?):** consistency = small guardrail · confidence = ships the product
+(usefulness) · verifier = a review signal, fold into confidence · **few-shot = the accuracy win (cheap model →
+frontier accuracy)**. Two levers actually mattered — few-shot for accuracy, confidence for usefulness — and between
+them they answer the question: yes, and here is exactly how much, at what cost, with what caveats.

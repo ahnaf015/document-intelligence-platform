@@ -41,6 +41,7 @@ class Extractor:
         validator: Validator | None = None,
         repairer: Repairer | None = None,
         prompt_variant: PromptVariant = PromptVariant.PRECISION,
+        fewshot_examples: str = "",
     ):
         self._provider = provider
         self._cache = cache
@@ -48,6 +49,7 @@ class Extractor:
         self._validator = validator or Validator()
         self._repairer = repairer
         self._system = build_system_prompt(prompt_variant)
+        self._fewshot = fewshot_examples
         self._schema = extraction_model()
 
     @property
@@ -55,7 +57,7 @@ class Extractor:
         return self._validator
 
     def extract(self, contract_id: str, contract_text: str) -> ExtractOutcome:
-        user = build_user_prompt(contract_text)
+        user = build_user_prompt(contract_text, examples=self._fewshot)
         result = self._complete(contract_id, user)
         model = self._schema.model_validate(result.data)
         prediction = extraction_to_prediction(contract_id, model)

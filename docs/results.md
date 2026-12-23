@@ -61,13 +61,21 @@ by the date-gold artifact (see the date lens above).
 - **gpt-4o is Pareto-dominated by Haiku** — *lower* F1 (0.756 vs 0.775) at *higher* cost ($0.044 vs $0.026). The
   "frontier" model is simply the wrong choice here; a measured curve beats the assumption that bigger wins.
 - **Sonnet is the accuracy ceiling** (0.831) but costs 3.2× Haiku for +0.056 F1 — a premium/high-stakes mode, not
-  the default.
+  the default. **…but see few-shot below: it is not the only way to that ceiling.**
 - **Grounding is clean at every tier except the cheapest** — only gpt-4o-mini emits ungrounded citations (11/404);
   every step up fixes it. And on the trustworthy clause-presence hallucination signal, all four sit in a tight
   2.7–8.8% band (the cheaper, lower-recall models are slightly more conservative).
 
-_Dev-split experiment; the reported system number stays the test150 result above. To promote a different model to
-default we would re-validate once on the reserved `pool310`, never retouching test150._
+**Few-shot beats the frontier model, cheaply.** Mining one worked example per field from the reserved `pool310`
+split (~900 tokens) and prepending it lifts **Haiku dev macro-F1 0.775 → 0.838** (recall 0.793 → 0.881; cost
+$0.026 → $0.028/contract) — **matching zero-shot Sonnet (0.831) at a third of the cost.** Gains land on the hard
+fields (Cap on Liability recall 0.58 → 0.77, Expiration Date F1 0.41 → 0.63, Governing Law 0.82 → 0.95). The trade:
+hallucination 10.4 → 14.1% and Non-Compete regressed. The lever that breaks the accuracy ceiling isn't a bigger
+model — it's showing the small one what the clauses look like. (`scripts/fewshot_eval.py`; Journal Entry 22.)
+
+_Dev-split experiment; the reported system number stays the test150 result above. To promote a different model or
+few-shot to default we would re-validate once on the reserved `pool310` / a fresh locked run, never retouching
+test150 casually._
 
 ## Selective prediction — self-reported confidence (dev, Haiku)
 

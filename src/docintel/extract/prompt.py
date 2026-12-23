@@ -67,13 +67,17 @@ def _field_guide(fields: tuple[FieldSpec, ...]) -> str:
     return "\n".join(lines)
 
 
-def build_user_prompt(contract_text: str, fields: tuple[FieldSpec, ...] = TARGET_FIELDS) -> str:
-    """The user message: the field guide, then the full contract text."""
+def build_user_prompt(
+    contract_text: str, fields: tuple[FieldSpec, ...] = TARGET_FIELDS, examples: str = ""
+) -> str:
+    """The user message: the field guide, optional few-shot examples, then the full contract text."""
+    examples_section = f"{examples}\n\n" if examples else ""
     return (
         "Extract the following fields from the contract below. "
         "Return one object per field key, each with present / value / evidence_quote / page.\n\n"
         "FIELDS:\n"
         f"{_field_guide(fields)}\n\n"
+        f"{examples_section}"
         "CONTRACT:\n"
         '"""\n'
         f"{contract_text}\n"
