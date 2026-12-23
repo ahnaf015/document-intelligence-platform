@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,62 +7,117 @@
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="wrap">
-      <div class="brand">
-        <h1>Document Intelligence Platform</h1>
-        <p>Validated, grounded JSON extraction from commercial contracts — measured against expert labels.</p>
-      </div>
-      <div class="stats">
-        <div class="stat"><span class="num" id="stat-f1">0.741</span><span class="lab">macro-F1 · held-out</span></div>
-        <div class="stat"><span class="num">$0.026</span><span class="lab">per contract</span></div>
-        <div class="stat"><span class="num" id="stat-grounded">0</span><span class="lab">ungrounded / 1,234</span></div>
-      </div>
+  <header class="nav">
+    <div class="wrap navrow">
+      <a class="brand" href="#top">
+        <span class="logo">◈</span>
+        <span class="brandtext">
+          <strong>Document Intelligence</strong>
+          <span class="sub">Grounded JSON extraction from contracts — measured</span>
+        </span>
+      </a>
+      <nav class="navlinks">
+        <a href="#performance">Performance</a>
+        <a href="#tradeoff">Cost</a>
+        <a href="#trust">Trust</a>
+        <a href="#explore">Explore</a>
+      </nav>
     </div>
   </header>
 
-  <main class="wrap layout">
-    <aside class="sidebar">
-      <h2>Sample contracts</h2>
-      <p class="hint">Precomputed with <code id="model-name">claude-haiku-5-5</code>. The demo makes
-        <strong>no live model calls</strong> — it shows the real pipeline's frozen output.</p>
-      <ul id="sample-list" class="sample-list"></ul>
-      <p class="source" id="source-note"></p>
-    </aside>
+  <main class="wrap" id="top">
 
-    <section class="content" id="content">
-      <div class="empty" id="empty">Select a contract to see its extracted record.</div>
-      <article class="result" id="result" hidden>
-        <div class="result-head">
-          <h2 id="result-title"></h2>
-          <div class="chips">
-            <span class="chip" id="chip-present"></span>
-            <span class="chip chip-good" id="chip-grounded"></span>
-            <span class="chip" id="chip-cost"></span>
-          </div>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-lead">
+        <p class="eyebrow">Held-out test set · 150 contracts · zero-shot</p>
+        <div class="hero-figure"><span id="hero-f1">—</span><span class="hero-unit">macro-F1</span></div>
+        <p class="hero-ci" id="hero-ci"></p>
+        <p class="hero-note">16 fields across 5 types, extracted and scored against expert (CUAD) labels.
+          <strong>Not</strong> comparable to CUAD's fine-tuned span baselines.</p>
+      </div>
+      <div class="kpis" id="kpis"><!-- stat tiles injected --></div>
+    </section>
+
+    <!-- PERFORMANCE -->
+    <section id="performance" class="card">
+      <div class="card-head">
+        <h2>Performance by field</h2>
+        <p>F1 on the held-out set, best to worst. The dashed line is the <span class="ink-accent">macro
+          average</span>. Clause-presence fields lead; date fields and rare clauses trail.</p>
+      </div>
+      <div id="chart-fields" class="chart"></div>
+    </section>
+
+    <!-- COST / QUALITY -->
+    <section id="tradeoff" class="card">
+      <div class="card-head">
+        <h2>Cost vs. quality — bigger isn't better</h2>
+        <p>Four models on the dev set. <span class="ink-good">Haiku</span> is the knee; GPT-4o is
+          <em>Pareto-dominated</em> (lower quality <em>and</em> higher cost). Measured, not assumed.</p>
+      </div>
+      <div id="chart-cost" class="chart"></div>
+    </section>
+
+    <!-- TRUST / CALIBRATION -->
+    <section id="trust" class="card">
+      <div class="card-head">
+        <h2>Knowing which answers to trust</h2>
+        <p>Every field carries a self-reported confidence. Where the model is confident, it is right — so
+          confidence becomes an operating knob.</p>
+      </div>
+      <div class="trust-grid">
+        <div id="chart-calib" class="chart"></div>
+        <div class="coverage" id="coverage"></div>
+      </div>
+    </section>
+
+    <!-- EXPLORE -->
+    <section id="explore">
+      <div class="card-head">
+        <h2>Explore the extractions</h2>
+        <p>Real pipeline output on sample contracts — <strong>no live model calls</strong>. Each field shows the
+          value, the cited evidence, the model's confidence, whether the quote is grounded in the source, and how it
+          compares to the <span class="ink-good">expert label</span>.</p>
+      </div>
+      <div class="explore-layout">
+        <aside class="sidebar">
+          <ul id="sample-list" class="sample-list"></ul>
+          <p class="source" id="source-note"></p>
+        </aside>
+        <div class="explore-content">
+          <article class="result" id="result" hidden>
+            <div class="result-head">
+              <h3 id="result-title"></h3>
+              <div class="chips">
+                <span class="chip" id="chip-present"></span>
+                <span class="chip chip-good" id="chip-grounded"></span>
+                <span class="chip chip-good" id="chip-agree"></span>
+                <span class="chip" id="chip-cost"></span>
+              </div>
+            </div>
+            <table class="fields">
+              <thead>
+                <tr><th>Field</th><th>Value &amp; evidence</th><th>Confidence</th><th>Grounded</th><th>vs. expert</th></tr>
+              </thead>
+              <tbody id="fields-body"></tbody>
+            </table>
+            <details class="contract-text">
+              <summary>Show contract text</summary>
+              <pre id="contract-text"></pre>
+            </details>
+          </article>
         </div>
-
-        <table class="fields">
-          <thead>
-            <tr><th>Field</th><th>Value</th><th>Confidence</th><th>Grounded</th></tr>
-          </thead>
-          <tbody id="fields-body"></tbody>
-        </table>
-
-        <details class="contract-text">
-          <summary>Show contract text</summary>
-          <pre id="contract-text"></pre>
-        </details>
-      </article>
+      </div>
     </section>
   </main>
 
   <footer class="foot wrap">
-    <span>Zero-shot value extraction + presence. <strong>Not</strong> comparable to CUAD's fine-tuned
-      span-detection baselines.</span>
-    <span>A portfolio project · eval-first · <span id="foot-source"></span></span>
+    <span>Zero-shot value extraction + presence · eval-first · a portfolio project.</span>
+    <span id="foot-source"></span>
   </footer>
 
+  <div id="tip" class="tooltip" hidden></div>
   <script src="/static/app.js"></script>
 </body>
 </html>

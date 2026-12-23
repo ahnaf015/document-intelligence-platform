@@ -1,0 +1,213 @@
+{
+  "headline": {
+    "model": "claude-haiku-5-5",
+    "f1": 0.741,
+    "ci_lo": 0.694,
+    "ci_hi": 0.77,
+    "precision": 0.733,
+    "recall": 0.768,
+    "hallucination": 0.121,
+    "ungrounded": 0,
+    "ungrounded_of": 1234,
+    "cost": 0.0248,
+    "n_test": 150,
+    "fewshot_f1": 0.763,
+    "fewshot_ungrounded": 1,
+    "fewshot_ungrounded_of": 1282
+  },
+  "per_field": [
+    {
+      "name": "Anti-Assignment",
+      "type": "clause_presence",
+      "f1": 0.971,
+      "precision": 0.971,
+      "recall": 0.971,
+      "support": 105
+    },
+    {
+      "name": "Audit Rights",
+      "type": "clause_presence",
+      "f1": 0.905,
+      "precision": 0.877,
+      "recall": 0.934,
+      "support": 61
+    },
+    {
+      "name": "Governing Law",
+      "type": "categorical",
+      "f1": 0.869,
+      "precision": 0.862,
+      "recall": 0.876,
+      "support": 121
+    },
+    {
+      "name": "Agreement Date",
+      "type": "date",
+      "f1": 0.863,
+      "precision": 0.911,
+      "recall": 0.819,
+      "support": 138
+    },
+    {
+      "name": "Parties",
+      "type": "entity",
+      "f1": 0.847,
+      "precision": 0.847,
+      "recall": 0.847,
+      "support": 150
+    },
+    {
+      "name": "Document Name",
+      "type": "entity",
+      "f1": 0.813,
+      "precision": 0.813,
+      "recall": 0.813,
+      "support": 150
+    },
+    {
+      "name": "Notice Period to Terminate Renewal",
+      "type": "duration",
+      "f1": 0.806,
+      "precision": 0.73,
+      "recall": 0.9,
+      "support": 30
+    },
+    {
+      "name": "Change of Control",
+      "type": "clause_presence",
+      "f1": 0.732,
+      "precision": 0.638,
+      "recall": 0.857,
+      "support": 35
+    },
+    {
+      "name": "Non-Compete",
+      "type": "clause_presence",
+      "f1": 0.69,
+      "precision": 0.558,
+      "recall": 0.906,
+      "support": 32
+    },
+    {
+      "name": "Effective Date",
+      "type": "date",
+      "f1": 0.672,
+      "precision": 0.617,
+      "recall": 0.738,
+      "support": 107
+    },
+    {
+      "name": "Cap on Liability",
+      "type": "clause_presence",
+      "f1": 0.672,
+      "precision": 0.977,
+      "recall": 0.512,
+      "support": 84
+    },
+    {
+      "name": "Source Code Escrow",
+      "type": "clause_presence",
+      "f1": 0.667,
+      "precision": 0.6,
+      "recall": 0.75,
+      "support": 4
+    },
+    {
+      "name": "Renewal Term",
+      "type": "duration",
+      "f1": 0.619,
+      "precision": 0.588,
+      "recall": 0.652,
+      "support": 46
+    },
+    {
+      "name": "Warranty Duration",
+      "type": "clause_presence",
+      "f1": 0.605,
+      "precision": 0.65,
+      "recall": 0.565,
+      "support": 23
+    },
+    {
+      "name": "Expiration Date",
+      "type": "date",
+      "f1": 0.59,
+      "precision": 0.596,
+      "recall": 0.584,
+      "support": 101
+    },
+    {
+      "name": "Uncapped Liability",
+      "type": "clause_presence",
+      "f1": 0.531,
+      "precision": 0.5,
+      "recall": 0.567,
+      "support": 30
+    }
+  ],
+  "cost_curve": [
+    {
+      "model": "gpt-4o-mini",
+      "f1": 0.659,
+      "cost": 0.0026,
+      "pick": false
+    },
+    {
+      "model": "gpt-4o",
+      "f1": 0.756,
+      "cost": 0.0443,
+      "pick": false
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "f1": 0.775,
+      "cost": 0.0259,
+      "pick": true
+    },
+    {
+      "model": "claude-sonnet-5-6",
+      "f1": 0.831,
+      "cost": 0.0819,
+      "pick": false
+    }
+  ],
+  "confidence": {
+    "accept_all_precision": 0.779,
+    "coverage": [
+      {
+        "target": "\u2265 90% precision",
+        "pct": 0.73
+      },
+      {
+        "target": "\u2265 85% precision",
+        "pct": 0.88
+      }
+    ],
+    "bins": [
+      {
+        "label": "0.0\u20130.5",
+        "n": 11,
+        "mean_conf": 0.39,
+        "accuracy": 0.36
+      },
+      {
+        "label": "0.5\u20130.7",
+        "n": 39,
+        "mean_conf": 0.57,
+        "accuracy": 0.21
+      },
+      {
+        "label": "0.7\u20130.9",
+        "n": 113,
+        "mean_conf": 0.79,
+        "accuracy": 0.69
+      },
+      {
+        "label": "0.9\u20131.0",
+        "n": 262,
+        "mean_conf": 0.93,
+        "accuracy": 0.92
+      }
+    ]
+  }
+}

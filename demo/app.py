@@ -23,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 
 _HERE = Path(__file__).resolve().parent
 _DATA = _HERE / "data" / "samples.json"
+_DASHBOARD = _HERE / "data" / "dashboard.json"
 _STATIC = _HERE / "static"
 
 app = FastAPI(
@@ -40,6 +41,14 @@ def _load() -> dict[str, Any]:
     return data
 
 
+@lru_cache(maxsize=1)
+def _load_dashboard() -> dict[str, Any]:
+    if not _DASHBOARD.exists():
+        raise RuntimeError(f"{_DASHBOARD} not found — run `python demo/precompute.py` first.")
+    data: dict[str, Any] = json.loads(_DASHBOARD.read_text(encoding="utf-8"))
+    return data
+
+
 def _summary(sample: dict[str, Any]) -> dict[str, Any]:
     """A sample without its (large) contract text — for the list endpoint."""
     return {k: v for k, v in sample.items() if k != "text"}
@@ -49,6 +58,11 @@ def _summary(sample: dict[str, Any]) -> dict[str, Any]:
 def health() -> dict[str, Any]:
     data = _load()
     return {"status": "ok", "model": data["model"], "n_samples": data["n_samples"]}
+
+
+@app.get("/api/dashboard")
+def dashboard() -> JSONResponse:
+    return JSONResponse(_load_dashboard())
 
 
 @app.get("/api/samples")
