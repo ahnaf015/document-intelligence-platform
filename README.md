@@ -17,10 +17,10 @@ legal labels: precision, recall, hallucination rate, and the dollar cost of each
 
 ## Demo
 
-[![Watch the walkthrough](docs/demo_poster.png)](docs/demo.mp4)
+https://github.com/user-attachments/assets/4fd6640f-628c-4d28-8e84-8e6ca47b2b53
 
 A 90-second walkthrough of the dashboard: the held-out results, the grounding and expert-label checks, and the cost
-and calibration views. Click the image to play.
+and calibration views.
 
 ## What this is, in plain terms
 
