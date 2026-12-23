@@ -8,10 +8,11 @@ Anyone can call an LLM and get JSON back. The hard, interesting part is knowing 
 and what it costs** — and being able to *prove* it. This project is built eval-first: the scorer existed before the
 first model call, and every claim below is an ablation you can reproduce.
 
-> **Status:** M4 shipped (`v0.1.0-m4`) — provider-agnostic extraction + a 4-layer validation stack, all measured;
-> M5 (parsing study: text-layer vs OCR vs vision) done, see [`docs/results.md`](docs/results.md).
-> The running build log is [`docs/BUILD_JOURNAL.md`](docs/BUILD_JOURNAL.md); the roadmap is
-> [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
+> **Status:** Core project complete. Provider-agnostic extraction + a 4-layer validation stack (`v0.1.0-m4`), a
+> parsing study (text-layer vs OCR vs vision, `v0.2.0-m5`), and five evaluated improvement techniques
+> (consistency, confidence/selective-prediction, verifier, few-shot, domain-vocabulary context engineering) — all
+> measured. See [`docs/results.md`](docs/results.md). The running build log is
+> [`docs/BUILD_JOURNAL.md`](docs/BUILD_JOURNAL.md); the roadmap is [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
 
 ## Headline results
 
@@ -20,13 +21,17 @@ test set** (locked from the start, run once); two cheap-tier models, same pipeli
 
 | Model | macro-F1 (95% CI) | macro-P | macro-R | hallucination | ungrounded citations | cost / contract |
 |---|--:|--:|--:|--:|--:|--:|
-| `claude-haiku-5-5` | **0.741** (0.69–0.77) | 0.73 | 0.77 | 12.1% | **0 / 1234** | $0.0259 |
-| `gpt-4o-mini` | 0.654 (0.61–0.69) | 0.67 | 0.67 | 15.5% | 60 / 1202 | $0.0026 |
+| `claude-haiku-5-5` (zero-shot) | **0.741** (0.69–0.77) | 0.73 | 0.77 | 12.1% | **0 / 1234** | $0.0259 |
+| `claude-haiku-5-5` (few-shot) | 0.763 (0.72–0.79) | 0.74 | 0.81 | 13.7% | 1 / 1282 | $0.0277 |
+| `gpt-4o-mini` (zero-shot) | 0.654 (0.61–0.69) | 0.67 | 0.67 | 15.5% | 60 / 1202 | $0.0026 |
 
 The interesting number isn't the F1 — it's the **10× cost gap for ~+0.09 F1**, that the dev→test drop was tiny
 (Haiku 0.775→0.741, gpt-4o-mini 0.659→0.654, so no overfitting), and that **Haiku never once cited text that wasn't
-in the contract** across 1234 held-out fields. These are zero-shot value-extraction scores and are **not**
-comparable to CUAD's fine-tuned span-detection baselines — see [`docs/cuad_baselines.md`](docs/cuad_baselines.md).
+in the contract** across 1234 held-out fields. Few-shot (one exemplar per field, mined from a reserved split) adds a
+small, honest **+0.022** held-out — concentrated on the liability clauses it was designed for; the dev gain was
++0.063, so I report the held-out number, not the dev one. These are zero-shot value-extraction scores and are
+**not** comparable to CUAD's fine-tuned span-detection baselines — see
+[`docs/cuad_baselines.md`](docs/cuad_baselines.md).
 
 ### Cost/quality curve — bigger isn't better
 
@@ -125,7 +130,7 @@ Strategy and the full numbers: [`docs/decisions/ADR-0004-validation-strategy.md`
 
 ```bash
 make setup                      # uv venv + dev deps + pre-commit hooks (fetches Python 3.12)
-make check                      # the full gate: ruff + mypy strict + pytest (100 tests)
+make check                      # the full gate: ruff + mypy strict + pytest (139 tests)
 
 scripts/download_cuad.sh        # fetch CUAD v1 from Zenodo (CC BY 4.0; lands in gitignored data/)
 python scripts/make_splits.py   # write the locked dev/test/pool splits
@@ -148,6 +153,7 @@ This project is built to be *defended*, not just run. Design decisions live as A
 - [ADR-0002 — Target fields and evaluation splits](docs/decisions/ADR-0002-field-selection-and-splits.md)
 - [ADR-0003 — Scoring methodology](docs/decisions/ADR-0003-scoring-methodology.md)
 - [ADR-0004 — Validation strategy](docs/decisions/ADR-0004-validation-strategy.md)
+- [ADR-0005 — Parsing strategy](docs/decisions/ADR-0005-parsing-strategy.md)
 
 The [build journal](docs/BUILD_JOURNAL.md) is the narrative: what was built, what was decided, and what each
 surprising number turned out to mean.
@@ -155,14 +161,16 @@ surprising number turned out to mean.
 ## Stack
 
 Python 3.12 · `uv` · Pydantic · DuckDB · OpenAI + Anthropic SDKs · Phoenix/OpenInference tracing (lazy, optional) ·
-ruff + mypy (strict) + pytest · GitHub Actions CI. 100 tests; the eval harness is validated by feeding gold back in
+ruff + mypy (strict) + pytest · GitHub Actions CI. 139 tests; the eval harness is validated by feeding gold back in
 and confirming it reads exactly 1.000.
 
 ## Roadmap
 
 M5 ✓ — parsing study (text-layer vs OCR vs vision-LLM, clean vs degraded, as a cost/quality curve).
-M6 — FastAPI service on Cloud Run (Docker) with Arize tracing, as a live demo. See
-[`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
+Improvement techniques ✓ — consistency, confidence/selective-prediction, verifier, few-shot, and a
+domain-vocabulary glossary, each measured one at a time (see `docs/results.md` and the build journal).
+M6 — a live demo (containerized FastAPI or a small UI; host TBD — e.g. Hugging Face Spaces / Cloud Run) with request
+tracing. See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
 
 ## License
 

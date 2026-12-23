@@ -31,6 +31,9 @@ htmlcov/
 .cache/
 outputs/
 
+# Private job-search materials — local only, never committed (even if the repo goes public later)
+/docs/portfolio/
+
 # Editors / OS
 .vscode/
 .idea/
