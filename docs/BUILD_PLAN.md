@@ -1,7 +1,26 @@
 # Build Plan — Document Intelligence Platform
 
-> Status: **v1 — approved direction** (2026-12-21)
-> Changes to this plan are recorded in `BUILD_JOURNAL.md`.
+> Status: **Complete** (2026-12-23). This is the original plan, kept as written on 2026-12-21.
+> See "Outcome vs this plan" below for how the finished project differs from the first design.
+> The running log of decisions and changes is in [`BUILD_JOURNAL.md`](BUILD_JOURNAL.md).
+
+## Outcome vs this plan
+
+The project is finished. The first half followed the plan closely; the second half was delivered more leanly than
+first designed, which is itself a deliberate call (keep Project 1 lean, spend polish budget on later projects).
+
+* **M0 to M6 shipped as planned:** foundations, data and scoping, the gold scorer, provider-agnostic extraction, the
+  four-layer validation stack, the parsing study, and a final locked-test-set evaluation.
+* **Five improvement techniques were added after M6,** each measured one at a time: cross-field consistency checks,
+  per-field confidence and selective prediction, a verifier pass, few-shot prompting, and a domain-vocabulary
+  glossary. Results are in [`results.md`](results.md) and the build journal.
+* **The API (M7), demo frontend (M8), and deploy (M9) became one leaner piece:** a precomputed FastAPI demo on
+  Render, rather than an async-job API plus Cloud Run. The demo serves frozen pipeline output, so it makes no live
+  model calls and needs no spend guards or secrets. Live demo: https://docintel-demo.onrender.com
+* **The parsers studied were pypdf (text layer), Tesseract OCR, and a vision model,** not Docling or LlamaParse.
+* **Write-up (M10) is done:** a recruiter-facing README, the build journal, and private interview notes.
+
+The milestone detail below is preserved as the original plan.
 
 ## Goal
 
@@ -125,6 +144,10 @@ Each milestone has an **exit criterion**: we don't move on until it's met.
 - **Exit:** cost-vs-F1 chart, default-parser decision with ADR.
 
 ### M6 — Iteration & final evaluation
+
+> Status: complete. The final locked test run and per-field analysis are in `results.md`; five extra improvement
+> techniques were evaluated on top (see "Outcome vs this plan").
+
 - Model comparison (cost / F1 / latency) across OpenAI and Anthropic models.
 - Long-document strategy: full-context vs chunk-and-retrieve, measured on the longest contracts.
 - Prompt / field-grouping experiments; per-category error analysis (sample and classify failures).
@@ -132,13 +155,22 @@ Each milestone has an **exit criterion**: we don't move on until it's met.
 - **Exit:** final results table + error analysis in `results.md`.
 
 ### M7 — API
-- FastAPI: `POST /extract` (upload → job), `GET /jobs/{id}`, `GET /runs`, `GET /metrics`, health.
+
+> Status: delivered leanly inside the demo (see "Outcome vs this plan"). The precomputed demo serves a small
+> read-only JSON API; the async-job upload API below was intentionally not built, to keep Project 1 lean.
+
+- FastAPI: `POST /extract` (upload -> job), `GET /jobs/{id}`, `GET /runs`, `GET /metrics`, health.
 - Extraction takes tens of seconds → async jobs with polling (alternatives recorded in an ADR).
 - Spend guards: page cap, file-size cap, rate limit, result cache by document hash.
 - **Exit:** API integration tests green; OpenAPI docs clean.
 
 ### M8 — Demo frontend
-- Upload a contract → extracted fields, each linked to its **highlighted evidence in the PDF viewer**,
+
+> Status: shipped as the live dashboard demo (precomputed sample contracts), with a headline KPI panel, a
+> performance-by-field chart, the cost-vs-quality curve, a calibration view, and a per-contract explorer that
+> compares each value to the expert label. The in-browser PDF highlight viewer below was not built.
+
+- Upload a contract -> extracted fields, each linked to its **highlighted evidence in the PDF viewer**,
   with validation status/confidence shown.
 - Results dashboard: per-field P/R, by-type rollup, parser cost-vs-F1, model comparison.
 - Preloaded sample contracts, so the demo works instantly and costs nothing per visit.
@@ -146,12 +178,21 @@ Each milestone has an **exit criterion**: we don't move on until it's met.
 - **Exit:** a new visitor understands the project in under 60 seconds.
 
 ### M9 — Deploy
+
+> Status: deployed on Render as a Docker web service (free plan, auto-deploy on push). Because the demo serves
+> precomputed output and makes no model calls, it needs no Secret Manager, spend guards, or GCS snapshots. Cloud Run
+> was the original target; Render was chosen for a simpler free-tier fit.
+
 - Docker (multi-stage), Cloud Run, Secret Manager for keys, GCS for DuckDB/results snapshots.
 - Billing budget + alert; min-instances decision (cold start vs cost) in an ADR.
 - Smoke test against the live URL in CI.
 - **Exit:** public URL stable; cost per demo visit known.
 
 ### M10 — Write-up
+
+> Status: complete. A recruiter-facing README, the full build journal, and private interview notes are done. A
+> public blog post and a demo video remain optional follow-ups.
+
 - README (problem, architecture diagram, results, limitations, how to run).
 - Public blog post assembled from `BUILD_JOURNAL.md`.
 - Short demo GIF/video as a fallback if the live demo is down.
