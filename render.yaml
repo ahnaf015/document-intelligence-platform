@@ -1,0 +1,11 @@
+# Render Blueprint — deploys the live demo as a Docker web service.
+# One-click: push to GitHub, then on render.com "New +" → "Blueprint" → pick this repo.
+# No environment variables or secrets: the demo serves a precomputed file and never calls a model.
+services:
+  - type: web
+    name: docintel-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true

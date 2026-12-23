@@ -41,6 +41,13 @@ parse = [
     "pytesseract>=0.3.13",
     "matplotlib>=3.9",
 ]
+# Live demo (M6): a small FastAPI app that serves the precomputed showcase (demo/data/samples.json).
+# No API key required at runtime — the demo never calls a model. Deployed on Render (see Dockerfile).
+demo = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "httpx>=0.27",  # only for fastapi.testclient in tests/test_demo.py; the server doesn't use it
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -86,6 +93,10 @@ module = [
     "opentelemetry.*",
     "pypdfium2.*",
     "pytesseract.*",
+    # Live-demo extra (fastapi) and the top-level `demo` package: optional, often not installed
+    # in the CI type-check env, and not part of the `src` package under strict typing.
+    "fastapi.*",
+    "demo.*",
 ]
 ignore_missing_imports = true
 

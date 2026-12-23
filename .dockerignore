@@ -1,0 +1,19 @@
+# Keep the build context tiny — the image only needs demo/.
+.git/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+data/
+docs/
+src/
+tests/
+scripts/
+*.duckdb
+*.duckdb.wal
+.env
+.env.*

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Document Intelligence Platform — demo</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <h1>Document Intelligence Platform</h1>
+        <p>Validated, grounded JSON extraction from commercial contracts — measured against expert labels.</p>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="num" id="stat-f1">0.741</span><span class="lab">macro-F1 · held-out</span></div>
+        <div class="stat"><span class="num">$0.026</span><span class="lab">per contract</span></div>
+        <div class="stat"><span class="num" id="stat-grounded">0</span><span class="lab">ungrounded / 1,234</span></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap layout">
+    <aside class="sidebar">
+      <h2>Sample contracts</h2>
+      <p class="hint">Precomputed with <code id="model-name">claude-haiku-5-5</code>. The demo makes
+        <strong>no live model calls</strong> — it shows the real pipeline's frozen output.</p>
+      <ul id="sample-list" class="sample-list"></ul>
+      <p class="source" id="source-note"></p>
+    </aside>
+
+    <section class="content" id="content">
+      <div class="empty" id="empty">Select a contract to see its extracted record.</div>
+      <article class="result" id="result" hidden>
+        <div class="result-head">
+          <h2 id="result-title"></h2>
+          <div class="chips">
+            <span class="chip" id="chip-present"></span>
+            <span class="chip chip-good" id="chip-grounded"></span>
+            <span class="chip" id="chip-cost"></span>
+          </div>
+        </div>
+
+        <table class="fields">
+          <thead>
+            <tr><th>Field</th><th>Value</th><th>Confidence</th><th>Grounded</th></tr>
+          </thead>
+          <tbody id="fields-body"></tbody>
+        </table>
+
+        <details class="contract-text">
+          <summary>Show contract text</summary>
+          <pre id="contract-text"></pre>
+        </details>
+      </article>
+    </section>
+  </main>
+
+  <footer class="foot wrap">
+    <span>Zero-shot value extraction + presence. <strong>Not</strong> comparable to CUAD's fine-tuned
+      span-detection baselines.</span>
+    <span>A portfolio project · eval-first · <span id="foot-source"></span></span>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
