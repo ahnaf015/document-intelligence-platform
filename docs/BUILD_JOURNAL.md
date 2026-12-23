@@ -1019,3 +1019,43 @@ default config. Code: `docintel.extract.fewshot` (mine + render), `build_user_pr
 (usefulness) · verifier = a review signal, fold into confidence · **few-shot = the accuracy win (cheap model →
 frontier accuracy)**. Two levers actually mattered — few-shot for accuracy, confidence for usefulness — and between
 them they answer the question: yes, and here is exactly how much, at what cost, with what caveats.
+
+---
+
+## Entry 23 — Few-shot meets the held-out set: the dev number was ~3× too good
+
+Dev said few-shot lifted Haiku to 0.838 (+0.063). The honest thing to do with a claim that big is spend the one
+remaining test touch on it, config frozen. So I ran **test150 with few-shot** (a deliberate, pre-registered second
+and final touch of the locked set — validating one config, not iterating on test):
+
+| | zero-shot test | few-shot test | Δ |
+|---|--:|--:|--:|
+| macro-F1 | 0.741 | 0.763 | **+0.022** |
+| precision | 0.733 | 0.735 | +0.002 |
+| recall | 0.768 | 0.809 | +0.041 |
+| hallucination | 12.1% | 13.7% | +1.6 pp |
+| ungrounded | 0/1234 | 1/1282 | ~0 |
+
+**The gain generalized, but shrank from +0.063 (dev) to +0.022 (test)** — and the CIs overlap (0.69–0.77 vs
+0.72–0.79), so it's a small, positive, not-decisive lift. That ~3× shrinkage is the whole reason the test set was
+locked from day one: a dev ablation is a hypothesis, not a result.
+
+The per-field view is the satisfying part — it separates real signal from dev noise exactly along the line of
+*whether I could explain the gain*:
+
+- **Generalized (diagnosable):** showing the model a liability clause fixes its under-recall. **Cap on Liability
+  0.672 → 0.811 (recall 0.51 → 0.69); Uncapped Liability 0.531 → 0.648 (recall 0.57 → 0.77).** These were the exact
+  fields I'd flagged as the real, non-artifact weaknesses, and the fix held on held-out data.
+- **Didn't generalize (dev noise):** Expiration Date (dev +0.22 → test +0.01) and Governing Law (dev +0.13 → test
+  +0.01). Gains I had no mechanism for, and they evaporated.
+- **Regressed:** Change of Control and Non-Compete slipped a little (more eager, less precise).
+
+**Verdict and decision.** Few-shot is a *real but marginal* held-out improvement (+0.022), concentrated and robust
+on the liability clauses, bought with +1.6 pp hallucination and ~10% more tokens. I'm **not** promoting it to the
+single reported headline — 0.741 (zero-shot) stays the primary number, with 0.763 (few-shot) reported beside it as
+a measured, available config. Overclaiming 0.838 would have been exactly the sin this whole project argues against.
+The honest capstone to "can we make it better?": **yes — a little on accuracy (few-shot, +0.022 held-out, real on
+the fields it was designed for), and a lot on usefulness (confidence/selective prediction) — and I can show you the
+dev-vs-test gap that keeps the first number honest.** The test set has now been touched twice, deliberately; that is
+its budget spent. Code: `--fewshot` on `run_extraction.py` (mines pool310, folds into the config hash + run id).
+134 tests, make check green.

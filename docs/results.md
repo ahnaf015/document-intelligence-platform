@@ -9,19 +9,24 @@ The test split was locked from the start and run **once**, with the config chose
 full-context call per contract, grounding in `flag` mode so scores equal the baseline). These are the reported
 numbers; the dev figures below them are the development estimates they validate.
 
-| model | split | macro-F1 (95% CI) | macro-P | macro-R | halluc. | ungrounded citations | $/contract |
+| model | split · config | macro-F1 (95% CI) | macro-P | macro-R | halluc. | ungrounded | $/contract |
 |---|---|--:|--:|--:|--:|--:|--:|
-| **claude-haiku-5-5** | **test (150)** | **0.741 (0.694–0.770)** | 0.733 | 0.768 | 12.1% | **0 / 1234** | $0.026 |
-| claude-haiku-5-5 | dev (50) | 0.775 (0.725–0.812) | 0.777 | 0.793 | 10.4% | 0 / 418 | $0.026 |
-| gpt-4o-mini | test (150) | 0.654 (0.609–0.685) | 0.673 | 0.666 | 15.5% | 60 / 1202 | $0.003 |
-| gpt-4o-mini | dev (50) | 0.659 (0.598–0.712) | 0.705 | 0.650 | 15.0% | 11 / 404 | $0.003 |
+| **claude-haiku-5-5** | **test (150) · zero-shot** | **0.741 (0.694–0.770)** | 0.733 | 0.768 | 12.1% | **0 / 1234** | $0.026 |
+| claude-haiku-5-5 | test (150) · few-shot | 0.763 (0.718–0.794) | 0.735 | 0.809 | 13.7% | 1 / 1282 | $0.028 |
+| claude-haiku-5-5 | dev (50) · zero-shot | 0.775 (0.725–0.812) | 0.777 | 0.793 | 10.4% | 0 / 418 | $0.026 |
+| gpt-4o-mini | test (150) · zero-shot | 0.654 (0.609–0.685) | 0.673 | 0.666 | 15.5% | 60 / 1202 | $0.003 |
+| gpt-4o-mini | dev (50) · zero-shot | 0.659 (0.598–0.712) | 0.705 | 0.650 | 15.0% | 11 / 404 | $0.003 |
 
-**Read:** the system generalizes — Haiku slips 0.034 dev→test (CIs overlap), gpt-4o-mini is within 0.005. The
-model gap holds on held-out data (+0.087). And the grounding trust signal held perfectly: **0 of 1234 Haiku
-citations were ungrounded** on the test set. Strongest test fields (Haiku): Anti-Assignment 0.97, Audit Rights
-0.90, Governing Law / Agreement Date 0.86–0.87, Parties 0.85. Weakest: Uncapped Liability 0.53, Expiration Date
-0.59, Warranty Duration 0.60 — rare clauses and the date-gold caveat. Not comparable to CUAD's fine-tuned span
-baselines (different task; see below).
+**Read:** the system generalizes — Haiku slips 0.034 dev→test (CIs overlap), gpt-4o-mini is within 0.005; the model
+gap holds on held-out data (+0.087), and grounding held perfectly (**0 of 1234 Haiku citations ungrounded**). The
+headline reported number is the **zero-shot 0.741**. **Few-shot** (pool310-mined) lifts it to **0.763 on held-out
+(+0.022, CIs overlap)** — down from the +0.063 it showed on dev, a textbook case of dev overstating a gain ~3×. The
+lift that *generalized* is the one with a diagnosable cause: recall on the under-recalled liability clauses (**Cap on
+Liability 0.672→0.811, recall 0.51→0.69; Uncapped Liability 0.531→0.648**). The dev gains on Expiration Date and
+Governing Law were mostly dev-specific and evaporated on test; Change-of-Control and Non-Compete slightly regressed.
+Net: a small, honest, concentrated win at +1.6 pp hallucination and ~10% more cost. Strongest zero-shot test fields:
+Anti-Assignment 0.97, Audit Rights 0.90, Governing Law / Agreement Date 0.86–0.87, Parties 0.85. Not comparable to
+CUAD's fine-tuned span baselines (different task; see below).
 
 ### Date-metric lens (test150 Haiku, re-scored from stored predictions, $0)
 
@@ -117,6 +122,51 @@ per-field precision/recall/F1 table from the scorer.
 
 <!-- RUNS -->
 <!-- New run blocks are inserted directly below this line. -->
+### anthropic-claude-haiku-5-5-test-g-flag-fewshot-20261223-011125
+
+**anthropic** · `claude-haiku-5-5` · split **test** (150 contracts) · real provider
+
+- macro-F1 **0.763** (95% CI 0.718–0.794) · macro-P 0.735 · macro-R 0.809
+- mean hallucination rate 13.7% · cost $4.0569 ($0.0270/contract) · config `d43e9bc0f40d`
+- grounding **flag** · present-checked 1282 · ungrounded 1 · suppressed 0
+
+## Overall
+
+- **macro-F1**: 0.763 (95% CI 0.718–0.794) · macro-P 0.735 · macro-R 0.809
+- micro-F1 0.802 · mean hallucination rate 13.7%
+
+## By field type
+
+| Type | fields | macro-P | macro-R | macro-F1 (95% CI) | mean halluc. |
+|---|--:|--:|--:|--:|--:|
+| entity | 2 | 0.84 | 0.83 | 0.83 (0.79–0.88) | 0% |
+| date | 3 | 0.73 | 0.77 | 0.75 (0.69–0.79) | 40% |
+| duration | 2 | 0.64 | 0.80 | 0.70 (0.60–0.80) | 9% |
+| categorical | 1 | 0.87 | 0.88 | 0.88 (0.82–0.93) | 7% |
+| clause_presence | 8 | 0.72 | 0.81 | 0.75 (0.67–0.80) | 10% |
+
+## By field
+
+| Field | type | support | P | R | F1 (95% CI) | halluc. | evid. overlap |
+|---|---|--:|--:|--:|--:|--:|--:|
+| Parties | entity | 150 | 0.79 | 0.79 | 0.79 (0.72–0.85) | 0% | 0.30 |
+| Document Name | entity | 150 | 0.88 | 0.87 | 0.88 (0.82–0.93) | 0% | 0.83 |
+| Agreement Date | date | 138 | 0.93 | 0.86 | 0.89 (0.85–0.94) | 8% | 0.47 |
+| Effective Date | date | 107 | 0.67 | 0.84 | 0.74 (0.67–0.81) | 67% | 0.47 |
+| Expiration Date | date | 101 | 0.58 | 0.61 | 0.60 (0.51–0.68) | 43% | 0.51 |
+| Renewal Term | duration | 46 | 0.63 | 0.70 | 0.66 (0.53–0.78) | 6% | 0.41 |
+| Notice Period to Terminate Renewal | duration | 30 | 0.64 | 0.90 | 0.75 (0.62–0.86) | 12% | 0.46 |
+| Governing Law | categorical | 121 | 0.87 | 0.88 | 0.88 (0.82–0.93) | 7% | 0.60 |
+| Anti-Assignment | clause_presence | 105 | 0.97 | 0.97 | 0.97 (0.95–0.99) | 7% | 0.69 |
+| Cap on Liability | clause_presence | 84 | 0.98 | 0.69 | 0.81 (0.73–0.88) | 2% | 0.51 |
+| Uncapped Liability | clause_presence | 30 | 0.56 | 0.77 | 0.65 (0.50–0.76) | 15% | 0.31 |
+| Audit Rights | clause_presence | 61 | 0.89 | 0.95 | 0.92 (0.87–0.96) | 8% | 0.50 |
+| Change of Control | clause_presence | 35 | 0.64 | 0.80 | 0.71 (0.58–0.82) | 14% | 0.48 |
+| Non-Compete | clause_presence | 32 | 0.53 | 0.91 | 0.67 (0.54–0.77) | 22% | 0.54 |
+| Warranty Duration | clause_presence | 23 | 0.60 | 0.65 | 0.63 (0.44–0.76) | 8% | 0.39 |
+| Source Code Escrow | clause_presence | 4 | 0.60 | 0.75 | 0.67 (0.00–1.00) | 1% | 0.56 |
+
+
 ### anthropic-claude-sonnet-5-6-dev-g-flag-20261222-154900
 
 **anthropic** · `claude-sonnet-5-6` · split **dev** (50 contracts) · real provider

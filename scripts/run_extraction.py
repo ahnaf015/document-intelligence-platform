@@ -30,6 +30,7 @@ from docintel.data import load_contract_index, load_split  # noqa: E402
 from docintel.eval import build_gold_set, score  # noqa: E402
 from docintel.eval.prediction import GoldField  # noqa: E402
 from docintel.extract import Extractor, ResponseCache, run_split  # noqa: E402
+from docintel.extract.fewshot import build_examples_block, mine_exemplars  # noqa: E402
 from docintel.extract.prompt import PromptVariant, build_system_prompt  # noqa: E402
 from docintel.llm import build_provider  # noqa: E402
 from docintel.obs import setup_tracing  # noqa: E402
@@ -130,6 +131,11 @@ def main() -> int:
         choices=["precision", "balanced"],
         help="System-prompt policy: precision (uniform bias) or balanced (field-type-aware recall).",
     )
+    ap.add_argument(
+        "--fewshot",
+        action="store_true",
+        help="Prepend one mined exemplar per field from the reserved pool310 split (few-shot).",
+    )
     ap.add_argument("--notes", default="", help="Free-text note stored with the run.")
     args = ap.parse_args()
 
@@ -167,6 +173,13 @@ def main() -> int:
     tracer = setup_tracing(settings.phoenix_endpoint, settings.tracing_enabled)
     mode = GroundingMode(args.grounding)
     variant = PromptVariant(args.prompt)
+    fewshot_block = ""
+    if args.fewshot:
+        full = {r.contract_id: r for r in load_contract_index()}  # index above is split-filtered
+        pool = [full[c] for c in load_split("pool") if c in full and full[c].has_text]
+        exemplars = mine_exemplars(pool)
+        fewshot_block = build_examples_block(exemplars)
+        print(f"Few-shot: {len(exemplars)} exemplars from {len(pool)} pool contracts.")
     validator = Validator(mode)
     repairer = Repairer(provider, cache=cache, tracer=tracer) if mode is GroundingMode.REPAIR else None
     extractor = Extractor(
@@ -176,6 +189,7 @@ def main() -> int:
         validator=validator,
         repairer=repairer,
         prompt_variant=variant,
+        fewshot_examples=fewshot_block,
     )
 
     print(f"Running {args.provider} ({provider.model}) on {len(contracts)} contracts from '{args.split}'...")
@@ -188,12 +202,13 @@ def main() -> int:
     report = score(run.predictions, gold_set)
 
     # Identify the run.
-    config_hash = _config_hash(args.provider, provider.model, settings, variant)
+    config_hash = _config_hash(args.provider, provider.model, settings, variant, fewshot_block)
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     label = provider.model if args.provider != "mock" else f"mock-{args.mock_mode}"
     grounding_tag = f"-g-{args.grounding}" if args.grounding != "off" else ""
     prompt_tag = f"-p-{args.prompt}" if args.prompt != "precision" else ""
-    run_id = f"{args.provider}-{label}-{args.split}{grounding_tag}{prompt_tag}-{stamp}"
+    fewshot_tag = "-fewshot" if args.fewshot else ""
+    run_id = f"{args.provider}-{label}-{args.split}{grounding_tag}{prompt_tag}{fewshot_tag}-{stamp}"
 
     o = report.overall
     v = run.validation
@@ -282,7 +297,7 @@ def _noop_responder(system: str, user: str) -> dict[str, object]:  # noqa: ARG00
     return {}
 
 
-def _config_hash(provider: str, model: str, settings, variant: PromptVariant) -> str:  # noqa: ANN001
+def _config_hash(provider: str, model: str, settings, variant: PromptVariant, fewshot: str) -> str:  # noqa: ANN001
     h = hashlib.sha256()
     schema_json = str(extraction_model().model_json_schema())
     for part in (
@@ -291,6 +306,7 @@ def _config_hash(provider: str, model: str, settings, variant: PromptVariant) ->
         f"{settings.temperature}",
         f"{settings.max_output_tokens}",
         build_system_prompt(variant),
+        fewshot,
         schema_json,
     ):
         h.update(part.encode("utf-8"))
