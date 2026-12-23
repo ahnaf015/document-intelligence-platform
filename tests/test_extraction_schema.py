@@ -18,7 +18,7 @@ def test_schema_is_strict_shaped() -> None:
     # The per-field object is factored into $defs and reused.
     assert "ExtractedField" in schema["$defs"]
     props = schema["$defs"]["ExtractedField"]["properties"]
-    assert set(props) == {"present", "value", "evidence_quote", "page"}
+    assert set(props) == {"present", "value", "evidence_quote", "page", "confidence"}
 
 
 def test_conversion_present_value_and_evidence() -> None:

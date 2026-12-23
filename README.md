@@ -38,6 +38,16 @@ Four models on dev, F1 vs $/contract:
 Haiku (≈93% of Sonnet's F1 at ⅓ the cost); Sonnet (0.831) is the ceiling for a premium mode. The recommendation is
 to ship Haiku and skip the "frontier" OpenAI model — a conclusion you only reach by measuring, not assuming.
 
+### Selective prediction — a shippable operating point
+
+A 0.78 average isn't a product; knowing *which* outputs to trust is. Each field carries a calibrated `confidence`,
+and the 0.9+ bucket is **62% of predictions at 92% accuracy**. Thresholding it turns the average into a knob:
+
+![Selective prediction curve](docs/confidence_curve.png)
+
+> **Auto-accept ~73% of fields at 90% precision; route the uncertain 27% to a human.** That's the difference between
+> a demo metric and a pipeline you can deploy — for the cost of one extra output field.
+
 ## Why eval rigor is the point: three times a metric lied
 
 The whole project is an argument that **you cannot trust an aggregate metric you haven't drilled into.** Four

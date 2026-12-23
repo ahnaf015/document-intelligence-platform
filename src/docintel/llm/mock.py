@@ -59,5 +59,5 @@ class MockProvider:
 
 def _with_all_keys(schema: type[BaseModel], raw: dict[str, Any]) -> dict[str, Any]:
     """Fill any field the responder omitted with an explicit 'absent' object, so validation passes."""
-    absent = {"present": False, "value": None, "evidence_quote": None, "page": None}
+    absent = {"present": False, "value": None, "evidence_quote": None, "page": None, "confidence": 0.0}
     return {key: raw.get(key, absent) for key in schema.model_fields}

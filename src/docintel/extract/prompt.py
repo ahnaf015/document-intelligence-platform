@@ -35,7 +35,9 @@ Rules:
 - When present, set present=true and copy a short VERBATIM quote from the contract into evidence_quote \
 (exact substring, not a paraphrase).
 - For value: give the fact itself (a date, the party names, a duration, the governing jurisdiction). \
-For yes/no clause-presence fields, value may be null — presence is the answer."""
+For yes/no clause-presence fields, value may be null — presence is the answer.
+- For every field, also give `confidence`: your calibrated probability (0.0–1.0) that the answer is correct. \
+Use the full range — reserve high confidence for clear-cut cases and lower it when the text is ambiguous."""
 
 # Original policy: one precision bias for every field.
 _PRECISION_TAIL = """

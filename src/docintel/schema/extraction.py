@@ -42,6 +42,11 @@ class ExtractedField(BaseModel):
         default=None,
         description="1-based page number of the evidence, if known. Null for plain-text input.",
     )
+    confidence: float = Field(
+        default=0.0,
+        description="Your calibrated probability from 0.0 to 1.0 that this answer is correct — both the "
+        "present/absent decision AND the value. Use the full range; reserve high values for clear-cut cases.",
+    )
 
 
 def _build_model(fields: tuple[FieldSpec, ...]) -> type[BaseModel]:
@@ -79,5 +84,6 @@ def extraction_to_prediction(
             present=present,
             value=(raw.get("value") if present else None),
             evidence_quote=raw.get("evidence_quote"),
+            confidence=float(raw.get("confidence") or 0.0),
         )
     return ContractPrediction(contract_id=contract_id, fields=preds)

@@ -27,6 +27,7 @@ class FieldPrediction:
     value: str | None = None  # the extracted value as a string (None for clause-presence or absent)
     evidence_quote: str | None = None  # verbatim quote the model cited as evidence
     low_confidence: bool = False  # Layer 4: repair could not ground it, but we kept it for human review
+    confidence: float = 0.0  # the model's self-reported calibrated confidence (0..1) in this answer
 
 
 @dataclass(slots=True)

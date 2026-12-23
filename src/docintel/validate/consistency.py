@@ -12,6 +12,7 @@ a style quibble. (We deliberately do not assert agreement-date ≤ effective-dat
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from docintel.eval import normalize as norm
@@ -34,7 +35,7 @@ def _calendar(value: str | None) -> str | None:
     return iso if iso is not None and iso != norm.PERPETUAL else None
 
 
-def check_consistency(values: dict[str, str | None]) -> list[Violation]:
+def check_consistency(values: Mapping[str, str | None]) -> list[Violation]:
     """Return the consistency violations in one contract's extracted values (keyed by field key)."""
     violations: list[Violation] = []
 

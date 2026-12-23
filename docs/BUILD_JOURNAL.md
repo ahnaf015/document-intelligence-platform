@@ -880,3 +880,50 @@ doesn't move the headline. That's the honest shape of this technique: **cheap in
 it as a validator a pipeline (or the future API) applies to each record; don't expect it to raise the number.
 `docintel.validate.consistency` (pure, tested). 126 tests, make check green. Next technique: calibrated confidence
 / selective prediction — the one aimed squarely at the usefulness ceiling.
+
+---
+
+## Entry 20 — Technique 2 of N: self-reported confidence, and the usefulness ceiling moves
+
+This is the one aimed at the real goal: not a higher average, but knowing *which* outputs to trust. I added a
+per-field `confidence` to the extraction schema (the model reports a calibrated 0–1 probability that its answer is
+right) and measured, over every present prediction on dev Haiku, whether confidence predicts correctness.
+
+It does — and it's the first technique that changes what you can *ship*.
+
+**Precision @ coverage** (425 present predictions; accept-all precision 0.779):
+
+| precision target | auto-accept coverage |
+|---|---|
+| ≥ 90% | **73% of fields** |
+| ≥ 85% | 88% of fields |
+| ≥ 95% | ~1% (not reachable) |
+
+The curve holds ~0.92–0.94 across 20–70% coverage, far above the 0.779 "trust everything" line. **Calibration** is
+the striking part:
+
+| confidence bin | n | mean conf | accuracy |
+|---|--:|--:|--:|
+| [0.0, 0.5) | 11 | 0.39 | 0.36 |
+| [0.5, 0.7) | 39 | 0.57 | 0.21 |
+| [0.7, 0.9) | 113 | 0.79 | 0.69 |
+| [0.9, 1.0) | 262 | 0.93 | 0.92 |
+
+The 0.9+ bucket is **62% of all predictions at 92% accuracy** against a stated 0.93 — nearly perfect calibration
+exactly where a pipeline leans on it. The model genuinely knows when it's sure. The one blemish is textbook LLM
+overconfidence in the **mushy middle** (0.5–0.7: says 0.57, is 21% right) — but that band is precisely what you'd
+send to human review anyway, so it costs nothing.
+
+**Verdict — does it meet the goal? Yes, decisively.** Where consistency (Entry 19) was a cheap guardrail, this
+turns the average quality into a *selectable operating point*: **"auto-accept 73% of fields at 90% precision, route
+the uncertain 27% to a human."** That is the difference between a demo metric and a shippable pipeline — and it's
+free (one `confidence` field, no extra call). Confidence is now a first-class output; the scorer ignores it, so the
+reported 0.741 is unaffected (it's the honest thing to carry anyway).
+
+Caveat kept honest: measured on dev; a rigorous calibration number should be re-confirmed on held-out data (the
+reserved `pool310`, or a fresh confidence-enabled run), since the test150 run predates this field. Code:
+`confidence` on `ExtractedField`/`FieldPrediction` + the prompt, `scripts/confidence_curve.py` (precision@coverage +
+reliability + chart). make check green.
+
+Scorecard so far — consistency: guardrail (small). **confidence: ships the product (big).** Next candidates: a
+verifier pass for grounded hallucinations, and retrieved few-shot from pool310.

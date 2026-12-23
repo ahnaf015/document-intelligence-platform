@@ -69,6 +69,26 @@ by the date-gold artifact (see the date lens above).
 _Dev-split experiment; the reported system number stays the test150 result above. To promote a different model to
 default we would re-validate once on the reserved `pool310`, never retouching test150._
 
+## Selective prediction — self-reported confidence (dev, Haiku)
+
+Each field carries a model-reported `confidence` (0–1). Sorting present predictions by confidence and auto-accepting
+the most-confident gives a **precision-at-coverage** curve — the knob a pipeline uses to auto-accept the easy fields
+and route the uncertain ones to review. Run with `scripts/confidence_curve.py`.
+
+![Selective prediction curve](confidence_curve.png)
+
+| precision target | auto-accept coverage | | confidence bin | n | mean conf | accuracy |
+|---|---|---|---|--:|--:|--:|
+| ≥ 90% | **73% of fields** | | [0.0, 0.5) | 11 | 0.39 | 0.36 |
+| ≥ 85% | 88% of fields | | [0.5, 0.7) | 39 | 0.57 | 0.21 |
+| accept-all | 100% @ 0.779 precision | | [0.7, 0.9) | 113 | 0.79 | 0.69 |
+| | | | [0.9, 1.0) | 262 | 0.93 | 0.92 |
+
+**Read:** confidence is discriminative and well-calibrated where it counts — the 0.9+ bucket is **62% of predictions
+at 92% accuracy** (stated 0.93). That turns the 0.78 average into a shippable operating point: **auto-accept ~73% of
+fields at 90% precision, human-review the rest.** The model is overconfident only in the mushy 0.5–0.7 middle (says
+0.57, is 21% right) — the band you'd route to review anyway. (Dev; calibration to be re-confirmed on `pool310`.)
+
 ## Reference: published CUAD baselines
 
 See [`cuad_baselines.md`](cuad_baselines.md). Best published (fine-tuned span extractors, different task):
