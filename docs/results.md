@@ -110,22 +110,33 @@ phrasings each clause hides behind and the disambiguations models conflate (noti
 general termination notice; uncapped-liability *carve-outs* vs. a second cap; governing *law* vs. venue). It's a
 clean on/off block (`--glossary`), measured on the weaker model where priors need the most help.
 
-| config (gpt-4o-mini, dev50) | macro-F1 | macro-P | halluc. | note |
-|---|--:|--:|--:|---|
-| zero-shot (baseline) | 0.659 | 0.705 | ~15% | — |
-| + glossary, **all fields** | 0.662 | 0.723 | 20.8% | a **wash**: clause-presence recall gains cancelled by value-field over-steer |
-| + glossary, **clause-presence only** | **0.695** | **0.769** | 16.2% | **+0.036** — the scoped, validated config |
+Macro-F1 on dev50, across both models (baseline → full glossary → clause-presence-scoped glossary):
 
-**The finding is field-type-aware, same lesson as the balanced-prompt ablation.** The full glossary *helped the
-clauses it was meant to* (Non-Compete +0.17, Anti-Assignment +0.21 recall, Uncapped +0.21 recall) but *hurt value
-fields*, where the extra instruction over-steered — worst of all Effective Date (−0.28 F1), because telling the
-model to emit relative dates amplified the known CUAD relative-date gold artifact. Scoping the glossary to
-**clause-presence fields only** keeps the recall wins (Non-Compete +0.17, Warranty +0.14, Change of Control +0.13,
-Anti-Assignment +0.10) while returning value fields to baseline (Effective Date −0.28 → −0.02, Governing Law back
-to 0.897). **Context engineering isn't free: more instruction is more steering, and steering cuts both ways** —
-apply domain vocabulary where recognition is the bottleneck (clause presence), not where the model already knows
-the value shape. Run with `--glossary --glossary-scope clause`. (Dev, n=50, gpt-4o-mini-specific; frontier-model
-lift expected smaller as priors already cover standard contract vocabulary.)
+| model | baseline | + glossary (all fields) | + glossary (clause-presence only) |
+|---|--:|--:|--:|
+| gpt-4o-mini (weaker priors) | 0.659 | 0.662 (+0.003) | **0.695 (+0.036)** |
+| claude-haiku-5-5 (frontier) | 0.775 | 0.770 (−0.005) | 0.779 (+0.004) |
+
+**Two findings, both the kind this project exists to surface:**
+
+1. **Field-type-aware beats uniform (same lesson as the balanced-prompt ablation).** The full glossary *helped the
+   clauses it was meant to* (gpt-4o-mini: Non-Compete +0.17, Anti-Assignment +0.21 recall, Uncapped +0.21 recall)
+   but *hurt value fields*, where extra instruction over-steered — worst of all Effective Date (−0.28 F1), because
+   telling the model to emit relative dates amplified the known CUAD relative-date gold artifact. Scoping to
+   **clause-presence only** keeps the recall wins and returns value fields to baseline (Effective Date −0.28 →
+   −0.02, Governing Law back to 0.897). *Context engineering isn't free: more instruction is more steering, and
+   steering cuts both ways* — apply domain vocabulary where recognition is the bottleneck (clause presence), not
+   where the model already knows the value shape.
+
+2. **Domain vocabulary is a weak-model lever — its value is inversely proportional to the model's priors.** The
+   scoped glossary gives the cheap model **+0.036** (it lacked the vocabulary) but only **+0.004** on Haiku (within
+   dev noise — Haiku already encodes standard contract vocabulary). On Haiku the *same* note can even *hurt*: Non-
+   Compete −0.26, because Haiku already recognised non-compete and the "exclusivity counts" nudge pushed it to over-
+   call. The honest recommendation: **scoped glossary for the cheap model, skip it for the frontier model** — a
+   "measure, don't assume" result, not an assumed universal win.
+
+Run with `--glossary [--glossary-scope all|clause]`. (Dev, n=50; per-field moves on individual fields carry wide
+CIs.)
 
 ## Reference: published CUAD baselines
 
@@ -147,6 +158,94 @@ per-field precision/recall/F1 table from the scorer.
 
 <!-- RUNS -->
 <!-- New run blocks are inserted directly below this line. -->
+### anthropic-claude-haiku-5-5-dev-glossary-clause-20261223-141920
+
+**anthropic** · `claude-haiku-5-5` · split **dev** (50 contracts) · real provider
+
+- macro-F1 **0.779** (95% CI 0.728–0.815) · macro-P 0.765 · macro-R 0.831
+- mean hallucination rate 13.4% · cost $1.3773 ($0.0275/contract) · config `fd4790e92bd5`
+
+## Overall
+
+- **macro-F1**: 0.779 (95% CI 0.728–0.815) · macro-P 0.765 · macro-R 0.831
+- micro-F1 0.788 · mean hallucination rate 13.4%
+
+## By field type
+
+| Type | fields | macro-P | macro-R | macro-F1 (95% CI) | mean halluc. |
+|---|--:|--:|--:|--:|--:|
+| entity | 2 | 0.85 | 0.85 | 0.85 (0.79–0.91) | 0% |
+| date | 3 | 0.66 | 0.70 | 0.68 (0.58–0.76) | 29% |
+| duration | 2 | 0.78 | 0.80 | 0.79 (0.61–0.93) | 4% |
+| categorical | 1 | 0.84 | 0.86 | 0.85 (0.74–0.94) | 12% |
+| clause_presence | 8 | 0.77 | 0.88 | 0.79 (0.72–0.84) | 13% |
+
+## By field
+
+| Field | type | support | P | R | F1 (95% CI) | halluc. | evid. overlap |
+|---|---|--:|--:|--:|--:|--:|--:|
+| Parties | entity | 50 | 0.88 | 0.88 | 0.88 (0.78–0.96) | 0% | 0.28 |
+| Document Name | entity | 50 | 0.82 | 0.82 | 0.82 (0.70–0.92) | 0% | 0.88 |
+| Agreement Date | date | 47 | 0.91 | 0.83 | 0.87 (0.76–0.95) | 0% | 0.47 |
+| Effective Date | date | 36 | 0.64 | 0.78 | 0.70 (0.55–0.82) | 57% | 0.39 |
+| Expiration Date | date | 30 | 0.43 | 0.50 | 0.46 (0.28–0.62) | 30% | 0.46 |
+| Renewal Term | duration | 16 | 0.82 | 0.88 | 0.85 (0.67–0.97) | 6% | 0.35 |
+| Notice Period to Terminate Renewal | duration | 11 | 0.73 | 0.73 | 0.73 (0.43–0.93) | 3% | 0.45 |
+| Governing Law | categorical | 42 | 0.84 | 0.86 | 0.85 (0.74–0.95) | 12% | 0.56 |
+| Anti-Assignment | clause_presence | 38 | 1.00 | 0.95 | 0.97 (0.93–1.00) | 0% | 0.63 |
+| Cap on Liability | clause_presence | 26 | 0.94 | 0.62 | 0.74 (0.56–0.87) | 4% | 0.60 |
+| Uncapped Liability | clause_presence | 13 | 0.58 | 0.85 | 0.69 (0.48–0.85) | 22% | 0.38 |
+| Audit Rights | clause_presence | 22 | 0.96 | 1.00 | 0.98 (0.92–1.00) | 4% | 0.46 |
+| Change of Control | clause_presence | 10 | 0.48 | 1.00 | 0.65 (0.38–0.82) | 28% | 0.58 |
+| Non-Compete | clause_presence | 12 | 0.40 | 1.00 | 0.57 (0.38–0.74) | 47% | 0.56 |
+| Warranty Duration | clause_presence | 8 | 0.83 | 0.62 | 0.71 (0.33–0.94) | 2% | 0.45 |
+| Source Code Escrow | clause_presence | 1 | 1.00 | 1.00 | 1.00 (1.00–1.00) | 0% | 0.59 |
+
+
+### anthropic-claude-haiku-5-5-dev-glossary-20261223-141533
+
+**anthropic** · `claude-haiku-5-5` · split **dev** (50 contracts) · real provider
+
+- macro-F1 **0.770** (95% CI 0.721–0.805) · macro-P 0.760 · macro-R 0.823
+- mean hallucination rate 12.9% · cost $1.4127 ($0.0283/contract) · config `b4a824da1b8b`
+
+## Overall
+
+- **macro-F1**: 0.770 (95% CI 0.721–0.805) · macro-P 0.760 · macro-R 0.823
+- micro-F1 0.788 · mean hallucination rate 12.9%
+
+## By field type
+
+| Type | fields | macro-P | macro-R | macro-F1 (95% CI) | mean halluc. |
+|---|--:|--:|--:|--:|--:|
+| entity | 2 | 0.88 | 0.87 | 0.87 (0.81–0.93) | 0% |
+| date | 3 | 0.62 | 0.67 | 0.64 (0.55–0.73) | 30% |
+| duration | 2 | 0.75 | 0.80 | 0.77 (0.59–0.91) | 6% |
+| categorical | 1 | 0.88 | 0.88 | 0.88 (0.78–0.96) | 0% |
+| clause_presence | 8 | 0.77 | 0.87 | 0.78 (0.71–0.83) | 13% |
+
+## By field
+
+| Field | type | support | P | R | F1 (95% CI) | halluc. | evid. overlap |
+|---|---|--:|--:|--:|--:|--:|--:|
+| Parties | entity | 50 | 0.90 | 0.90 | 0.90 (0.80–0.98) | 0% | 0.29 |
+| Document Name | entity | 50 | 0.86 | 0.84 | 0.85 (0.74–0.94) | 0% | 0.84 |
+| Agreement Date | date | 47 | 0.89 | 0.83 | 0.86 (0.76–0.94) | 0% | 0.43 |
+| Effective Date | date | 36 | 0.62 | 0.78 | 0.69 (0.54–0.81) | 64% | 0.38 |
+| Expiration Date | date | 30 | 0.35 | 0.40 | 0.38 (0.21–0.54) | 25% | 0.49 |
+| Renewal Term | duration | 16 | 0.82 | 0.88 | 0.85 (0.67–0.97) | 6% | 0.36 |
+| Notice Period to Terminate Renewal | duration | 11 | 0.67 | 0.73 | 0.70 (0.40–0.92) | 5% | 0.44 |
+| Governing Law | categorical | 42 | 0.88 | 0.88 | 0.88 (0.78–0.98) | 0% | 0.53 |
+| Anti-Assignment | clause_presence | 38 | 1.00 | 0.97 | 0.99 (0.96–1.00) | 0% | 0.63 |
+| Cap on Liability | clause_presence | 26 | 0.94 | 0.62 | 0.74 (0.56–0.87) | 4% | 0.60 |
+| Uncapped Liability | clause_presence | 13 | 0.61 | 0.85 | 0.71 (0.48–0.86) | 19% | 0.40 |
+| Audit Rights | clause_presence | 22 | 0.96 | 1.00 | 0.98 (0.92–1.00) | 4% | 0.46 |
+| Change of Control | clause_presence | 10 | 0.45 | 1.00 | 0.62 (0.37–0.80) | 30% | 0.58 |
+| Non-Compete | clause_presence | 12 | 0.40 | 1.00 | 0.57 (0.37–0.74) | 47% | 0.57 |
+| Warranty Duration | clause_presence | 8 | 0.80 | 0.50 | 0.62 (0.20–0.89) | 2% | 0.35 |
+| Source Code Escrow | clause_presence | 1 | 1.00 | 1.00 | 1.00 (1.00–1.00) | 0% | 0.09 |
+
+
 ### openai-gpt-4o-mini-dev-glossary-clause-20261223-140555
 
 **openai** · `gpt-4o-mini` · split **dev** (50 contracts) · real provider

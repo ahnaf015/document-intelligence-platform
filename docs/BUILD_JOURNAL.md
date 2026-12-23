@@ -1114,10 +1114,27 @@ Apply domain vocabulary to clause-presence (where the model must recognise a cla
 fields (where it already knows the shape and extra rules only over-constrain it). This **closes the brief's
 "document vocabulary / context engineering" requirement as a measured, field-type-aware choice** — not "we told the
 model about contracts," but "we measured which fields domain context helps, found it's clause recognition, scoped it
-there, and can show the +0.036 and the value-field regression it avoids." I did **not** spend on a full Haiku run:
-the weak-model result is the informative one, and the frontier prior predicts a smaller effect. Dev-only, no
-test-set touch (budget spent). Code: `--glossary [--glossary-scope all|clause]`, folded into the config hash + run
-id. 139 tests, make check green.
+there, and can show the +0.036 and the value-field regression it avoids."
+
+**Then I ran the frontier model to complete the matrix — and it sharpened the finding.** Full 2×3 on dev50:
+
+| model | baseline | + glossary (all) | + glossary (clause) |
+|---|--:|--:|--:|
+| gpt-4o-mini (weak priors) | 0.659 | 0.662 (+0.003) | **0.695 (+0.036)** |
+| claude-haiku-5-5 (frontier) | 0.775 | 0.770 (−0.005) | 0.779 (+0.004) |
+
+On Haiku the scoped glossary is **+0.004 — within dev noise.** The recall lever still fires on the fields the weak
+model needed (Uncapped +0.072 / recall 0.62→0.85, Warranty +0.099, Cap +0.030), but it's *cancelled* by the glossary
+over-steering a model that didn't need it — most sharply **Non-Compete −0.256**: Haiku already recognised
+non-compete, so the "exclusivity counts" nudge just made it over-call (recall stayed 1.0, precision collapsed). The
+*same note* rescues the weak model and hurts the strong one. That is the cleanest statement of the result:
+**domain-vocabulary context engineering is a weak-model lever — its value is inversely proportional to the model's
+priors.** A frontier model already encodes standard contract vocabulary; telling it what it knows is, at best, noise
+and, at worst, a push past judgment it already had right. **Measure, don't assume** — again. Recommendation:
+scoped glossary for the cheap model, skip it for the frontier model. (A transient DNS failure killed the first Haiku
+run mid-stream with no retry — a live reminder of the resilience gap: a one-call network blip shouldn't lose a whole
+paid run. Re-ran and it completed.) Dev-only, no test-set touch (budget spent). Code:
+`--glossary [--glossary-scope all|clause]`, folded into the config hash + run id. 139 tests, make check green.
 
 **Five-technique scorecard (final):** #1 consistency = small guardrail · #2 confidence = ships the product (the big
 usefulness win) · #3 verifier = review-flag, fold into confidence · #4 few-shot = accuracy win (+0.022 held-out) ·
