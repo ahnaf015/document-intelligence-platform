@@ -927,3 +927,42 @@ reliability + chart). make check green.
 
 Scorecard so far — consistency: guardrail (small). **confidence: ships the product (big).** Next candidates: a
 verifier pass for grounded hallucinations, and retrieved few-shot from pool310.
+
+---
+
+## Entry 21 — Technique 3 of N: a verifier for grounded hallucinations (works, but blunt)
+
+Grounding checks the quote exists; it can't check the quote *establishes* the clause. The verifier is a second,
+cheap call that reads only the clause definition and the cited quote and judges "does this, on its own, establish
+the clause?" — aimed squarely at the grounded-hallucination hole (real quote, wrong clause call) that the
+balanced-prompt run exposed. Scoped to clause-presence fields, batched per contract, cached.
+
+Run over the baseline Haiku dev clause predictions (108 TP, 22 grounded hallucinations):
+
+| | value |
+|---|--:|
+| hallucinations caught | 11 / 22 (50%) |
+| real clauses wrongly rejected | 16 / 108 (15%) |
+| clause-presence precision | 0.831 → 0.893 (+0.062) |
+| recall of kept clauses | 92 / 108 (0.852) |
+
+**It works — grounding can't catch these, the verifier catches half of them.** But the quote-only critic is too
+blunt to be a gate: of its 27 rejections only 11 were real hallucinations, so a "not established" verdict is wrong
+59% of the time, and it throws away *more real clauses (16) than hallucinations it catches (11)*. As a hard suppress
+it's the same bad trade as `enforce` — precision +0.06 for recall −0.15.
+
+And some "catches" are not model errors at all. One rejected case was literally *'"Change in Control" means…'* — a
+definition CUAD's gold marks absent. So the critic is re-surfacing the definition-vs-operative-clause ambiguity (a
+cousin of the date gold artifact); quote-only judgment can't adjudicate it.
+
+**Verdict — meets the goal as a *review flag*, not a *gate*.** The right home for it is Technique 2: a "not
+established" verdict is an excellent **confidence reducer** — don't drop the field, lower its confidence and route
+it to the human review bucket selective prediction already defines. That captures half the grounded hallucinations
+at *zero* recall cost (nothing is auto-dropped). A full-contract critic would cut the false rejections but costs a
+full call per field — not worth it over the flag-into-confidence path. Code: `docintel.validate.verifier` +
+`scripts/verifier_eval.py` (+ mock-tested). 130 tests, make check green.
+
+Scorecard: consistency = guardrail (small) · confidence = ships the product (big) · **verifier = a review signal,
+best folded into confidence, not a standalone gate.** The pattern across all three: the levers that *trade* (enforce,
+balanced prompt, verifier-as-gate) don't beat the operating point; the ones that make quality *actionable*
+(confidence, and the verifier *as a flag into* confidence) are what move the use case.
