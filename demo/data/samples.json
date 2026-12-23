@@ -1,7 +1,7 @@
 {
   "model": "claude-haiku-5-5",
   "n_samples": 5,
-  "source": "CUAD (Atticus Project, CC BY 4.0) \u2014 dev split; precomputed, no live model calls.",
+  "source": "CUAD (Atticus Project, CC BY 4.0), dev split; precomputed, no live model calls.",
   "samples": [
     {
       "contract_id": "VEONEER,INC_02_21_2020-EX-10.11-JOINT VENTURE AGREEMENT.PDF",

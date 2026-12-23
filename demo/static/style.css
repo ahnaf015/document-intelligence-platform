@@ -73,6 +73,14 @@ body {
 .hero-figure { display: flex; align-items: baseline; gap: 14px; }
 .hero-figure > span:first-child { font-size: 84px; font-weight: 700; line-height: 0.9; letter-spacing: -2px; color: var(--ink); }
 .hero-unit { font-size: 17px; color: var(--ink-2); font-weight: 500; }
+.model-pill {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 16px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px;
+  padding: 6px 13px 6px 11px; font-size: 13px; color: var(--ink-2);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+}
+.model-pill b { color: var(--ink); font-weight: 600; }
+.model-pill .mp-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px var(--good-bg); }
 .hero-ci { color: var(--good-ink); font-size: 14px; margin: 14px 0 0; font-variant-numeric: tabular-nums; }
 .hero-note { color: var(--ink-2); font-size: 13px; margin: 14px 0 0; max-width: 46ch; }
 
@@ -92,6 +100,10 @@ body {
   padding: 24px 26px 28px; margin: 18px 0; box-shadow: var(--shadow);
 }
 .card-head h2 { margin: 0; font-size: 19px; letter-spacing: -0.3px; }
+.card-head h2::before {
+  content: ""; display: block; width: 30px; height: 3px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--series-1), var(--series-2)); margin-bottom: 13px;
+}
 .card-head p { margin: 7px 0 0; color: var(--ink-2); font-size: 13.5px; max-width: 72ch; }
 #explore .card-head { margin: 34px 0 0; }
 .chart { margin-top: 20px; }

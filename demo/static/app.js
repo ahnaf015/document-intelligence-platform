@@ -34,12 +34,13 @@ document.addEventListener("mouseout", (e) => {
 /* ------------------------------------------------------------------ hero + KPIs */
 function renderHero(h) {
   $("hero-f1").textContent = f3(h.f1);
-  $("hero-ci").textContent = `95% CI ${f3(h.ci_lo)} – ${f3(h.ci_hi)}  ·  P ${h.precision.toFixed(2)} · R ${h.recall.toFixed(2)}`;
+  $("model-pill").innerHTML = `<span class="mp-dot"></span>model <b>${esc(h.model)}</b>`;
+  $("hero-ci").textContent = `95% CI [${f3(h.ci_lo)}, ${f3(h.ci_hi)}]  ·  precision ${h.precision.toFixed(2)} · recall ${h.recall.toFixed(2)}`;
   const tiles = [
     { label: "Cost per contract", value: money(h.cost), sub: `${h.n_test} held-out contracts` },
     { label: "Ungrounded citations", value: `${h.ungrounded} / ${h.ungrounded_of}`, sub: "every quote verified in source", good: true },
     { label: "With few-shot", value: f3(h.fewshot_f1), sub: "+" + (h.fewshot_f1 - h.f1).toFixed(3) + " held-out" },
-    { label: "Hallucination rate", value: pct(h.hallucination), sub: "~0–5% on clause fields" },
+    { label: "Hallucination rate", value: pct(h.hallucination), sub: "~0 to 5% on clause fields" },
   ];
   $("kpis").innerHTML = tiles.map((t) => `
     <div class="tile ${t.good ? "good" : ""}">
@@ -168,7 +169,7 @@ function renderCalibration(conf) {
     <div class="cov"><div class="big">${pct(c.pct)}</div><div class="lab">of fields auto-accepted at ${esc(c.target)}</div></div>`
   ).join("") +
     `<p class="note">Accept-all precision is ${pct(conf.accept_all_precision)}. Sorting by confidence turns that
-     average into an operating point: auto-accept the confident majority, route the rest to a human — for the cost
+     average into an operating point: auto-accept the confident majority, and route the rest to a human, for the cost
      of one extra output field.</p>`;
 }
 
@@ -196,7 +197,7 @@ function fieldRow(f) {
   }
 
   const confTd = document.createElement("td");
-  if (!f.present) { confTd.innerHTML = `<span class="dash">—</span>`; }
+  if (!f.present) { confTd.innerHTML = `<span class="dash">·</span>`; }
   else {
     const p = Math.round(f.confidence * 100);
     const col = f.confidence >= 0.85 ? C.good : f.confidence >= 0.6 ? C.blue : "#fbb315";
@@ -204,15 +205,15 @@ function fieldRow(f) {
   }
 
   const gTd = document.createElement("td");
-  gTd.innerHTML = !f.present ? `<span class="dash">—</span>`
+  gTd.innerHTML = !f.present ? `<span class="dash">·</span>`
     : f.grounded ? `<span class="badge g">✓ grounded</span>` : `<span class="badge n">⚠ unverified</span>`;
 
   const vTd = document.createElement("td");
   const label = VERDICT[f.verdict] || f.verdict;
   let tipHtml = "";
   if (f.verdict === "wrong_value") tipHtml = `expert: <b>${esc(f.gold_value || "")}</b>`;
-  else if (f.verdict === "missed") tipHtml = `expert label: <b>present</b> — model said absent`;
-  else if (f.verdict === "hallucinated") tipHtml = `expert label: <b>absent</b> — model said present`;
+  else if (f.verdict === "missed") tipHtml = `expert label: <b>present</b>; model said absent`;
+  else if (f.verdict === "hallucinated") tipHtml = `expert label: <b>absent</b>; model said present`;
   vTd.innerHTML = `<span class="badge ${f.verdict}" ${tipHtml ? `data-tip="${esc(tipHtml)}"` : ""}>${label}</span>`;
 
   tr.append(nameTd, valTd, confTd, gTd, vTd);
@@ -250,7 +251,7 @@ async function init() {
   renderCalibration(dash.confidence);
 
   $("source-note").textContent = list.source;
-  $("foot-source").textContent = list.source.split("—")[0].trim();
+  $("foot-source").textContent = list.source;
   const ul = $("sample-list");
   list.samples.forEach((s, i) => {
     const li = document.createElement("li");

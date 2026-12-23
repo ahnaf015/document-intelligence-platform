@@ -56,10 +56,10 @@ _CONFIDENCE = {
         {"target": "≥ 85% precision", "pct": 0.88},
     ],
     "bins": [
-        {"label": "0.0–0.5", "n": 11, "mean_conf": 0.39, "accuracy": 0.36},
-        {"label": "0.5–0.7", "n": 39, "mean_conf": 0.57, "accuracy": 0.21},
-        {"label": "0.7–0.9", "n": 113, "mean_conf": 0.79, "accuracy": 0.69},
-        {"label": "0.9–1.0", "n": 262, "mean_conf": 0.93, "accuracy": 0.92},
+        {"label": "0.0 to 0.5", "n": 11, "mean_conf": 0.39, "accuracy": 0.36},
+        {"label": "0.5 to 0.7", "n": 39, "mean_conf": 0.57, "accuracy": 0.21},
+        {"label": "0.7 to 0.9", "n": 113, "mean_conf": 0.79, "accuracy": 0.69},
+        {"label": "0.9 to 1.0", "n": 262, "mean_conf": 0.93, "accuracy": 0.92},
     ],
 }
 
@@ -198,7 +198,7 @@ def main() -> int:
     (_DATA / "samples.json").write_text(
         json.dumps(
             {"model": _MODEL, "n_samples": len(samples),
-             "source": "CUAD (Atticus Project, CC BY 4.0) — dev split; precomputed, no live model calls.",
+             "source": "CUAD (Atticus Project, CC BY 4.0), dev split; precomputed, no live model calls.",
              "samples": samples},
             indent=2,
         ),

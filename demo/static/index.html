@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Document Intelligence Platform — demo</title>
+  <title>Document Intelligence Platform · demo</title>
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
@@ -13,7 +13,7 @@
         <span class="logo">◈</span>
         <span class="brandtext">
           <strong>Document Intelligence</strong>
-          <span class="sub">Grounded JSON extraction from contracts — measured</span>
+          <span class="sub">Grounded JSON extraction from contracts, measured</span>
         </span>
       </a>
       <nav class="navlinks">
@@ -31,7 +31,8 @@
     <section class="hero">
       <div class="hero-lead">
         <p class="eyebrow">Held-out test set · 150 contracts · zero-shot</p>
-        <div class="hero-figure"><span id="hero-f1">—</span><span class="hero-unit">macro-F1</span></div>
+        <div class="hero-figure"><span id="hero-f1">0.000</span><span class="hero-unit">macro-F1</span></div>
+        <div class="model-pill" id="model-pill"></div>
         <p class="hero-ci" id="hero-ci"></p>
         <p class="hero-note">16 fields across 5 types, extracted and scored against expert (CUAD) labels.
           <strong>Not</strong> comparable to CUAD's fine-tuned span baselines.</p>
@@ -52,7 +53,7 @@
     <!-- COST / QUALITY -->
     <section id="tradeoff" class="card">
       <div class="card-head">
-        <h2>Cost vs. quality — bigger isn't better</h2>
+        <h2>Cost vs. quality: bigger isn't better</h2>
         <p>Four models on the dev set. <span class="ink-good">Haiku</span> is the knee; GPT-4o is
           <em>Pareto-dominated</em> (lower quality <em>and</em> higher cost). Measured, not assumed.</p>
       </div>
@@ -63,7 +64,7 @@
     <section id="trust" class="card">
       <div class="card-head">
         <h2>Knowing which answers to trust</h2>
-        <p>Every field carries a self-reported confidence. Where the model is confident, it is right — so
+        <p>Every field carries a self-reported confidence. Where the model is confident, it is right, so
           confidence becomes an operating knob.</p>
       </div>
       <div class="trust-grid">
@@ -76,9 +77,9 @@
     <section id="explore">
       <div class="card-head">
         <h2>Explore the extractions</h2>
-        <p>Real pipeline output on sample contracts — <strong>no live model calls</strong>. Each field shows the
-          value, the cited evidence, the model's confidence, whether the quote is grounded in the source, and how it
-          compares to the <span class="ink-good">expert label</span>.</p>
+        <p>Real pipeline output on sample contracts, with <strong>no live model calls</strong>. Each field shows
+          the value, the cited evidence, the model's confidence, whether the quote is grounded in the source, and how
+          it compares to the <span class="ink-good">expert label</span>.</p>
       </div>
       <div class="explore-layout">
         <aside class="sidebar">

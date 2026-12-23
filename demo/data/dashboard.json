@@ -185,25 +185,25 @@
     ],
     "bins": [
       {
-        "label": "0.0\u20130.5",
+        "label": "0.0 to 0.5",
         "n": 11,
         "mean_conf": 0.39,
         "accuracy": 0.36
       },
       {
-        "label": "0.5\u20130.7",
+        "label": "0.5 to 0.7",
         "n": 39,
         "mean_conf": 0.57,
         "accuracy": 0.21
       },
       {
-        "label": "0.7\u20130.9",
+        "label": "0.7 to 0.9",
         "n": 113,
         "mean_conf": 0.79,
         "accuracy": 0.69
       },
       {
-        "label": "0.9\u20131.0",
+        "label": "0.9 to 1.0",
         "n": 262,
         "mean_conf": 0.93,
         "accuracy": 0.92
