@@ -8,10 +8,14 @@ Anyone can call an LLM and get JSON back. The hard, interesting part is knowing 
 and what it costs** — and being able to *prove* it. This project is built eval-first: the scorer existed before the
 first model call, and every claim below is an ablation you can reproduce.
 
+> **🔗 Live demo:** **[docintel-demo.onrender.com](https://docintel-demo.onrender.com)** — the real pipeline's
+> output on sample contracts: extracted values, cited evidence, per-field confidence, and grounding badges.
+> *(Free tier: the first load after idle can take ~30–50s to wake.)*
+
 > **Status:** Core project complete. Provider-agnostic extraction + a 4-layer validation stack (`v0.1.0-m4`), a
 > parsing study (text-layer vs OCR vs vision, `v0.2.0-m5`), and five evaluated improvement techniques
 > (consistency, confidence/selective-prediction, verifier, few-shot, domain-vocabulary context engineering) — all
-> measured. See [`docs/results.md`](docs/results.md). The running build log is
+> measured, plus a live demo. See [`docs/results.md`](docs/results.md). The running build log is
 > [`docs/BUILD_JOURNAL.md`](docs/BUILD_JOURNAL.md); the roadmap is [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
 
 ## Headline results
@@ -169,8 +173,9 @@ and confirming it reads exactly 1.000.
 M5 ✓ — parsing study (text-layer vs OCR vs vision-LLM, clean vs degraded, as a cost/quality curve).
 Improvement techniques ✓ — consistency, confidence/selective-prediction, verifier, few-shot, and a
 domain-vocabulary glossary, each measured one at a time (see `docs/results.md` and the build journal).
-M6 — a live demo (containerized FastAPI or a small UI; host TBD — e.g. Hugging Face Spaces / Cloud Run) with request
-tracing. See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
+M6 ✓ — [live demo](https://docintel-demo.onrender.com): a containerized FastAPI app (Docker on Render) serving the
+pipeline's precomputed output — no API key, no model calls at runtime, so it's free and can't be abused. See
+[`demo/`](demo/) and [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
 
 ## License
 
