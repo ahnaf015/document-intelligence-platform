@@ -37,9 +37,12 @@ def main() -> int:
     settings = load_settings()
     con = duckdb.connect(str(settings.db_path), read_only=True)
 
-    run_id = args.run or con.execute(
-        "select run_id from runs where run_id like 'anthropic%test%' order by run_id desc limit 1"
-    ).fetchone()[0]
+    run_id = (
+        args.run
+        or con.execute(
+            "select run_id from runs where run_id like 'anthropic%test%' order by run_id desc limit 1"
+        ).fetchone()[0]
+    )
     split = con.execute("select split from runs where run_id = ?", [run_id]).fetchone()[0]
     print(f"Run: {run_id}  (split={split})\n")
 

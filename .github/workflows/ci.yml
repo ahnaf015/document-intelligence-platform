@@ -25,7 +25,10 @@ jobs:
         run: uv python install 3.12
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        # dev + the optional feature extras the tests and type-check touch (parse, demo).
+        # 'obs' (Phoenix) is intentionally omitted: it is lazy-imported with a no-op fallback
+        # and covered by mypy overrides, so it is never needed to lint, type-check, or test.
+        run: uv sync --extra dev --extra parse --extra demo
 
       - name: Lint (ruff)
         run: uv run ruff check .

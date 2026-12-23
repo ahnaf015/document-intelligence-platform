@@ -54,9 +54,8 @@ def build_verify_prompt(items: tuple[VerifyItem, ...]) -> str:
     blocks = [
         f"- {it.field_key} — {it.name}: {it.description}\n    CITED QUOTE: {it.quote!r}" for it in items
     ]
-    return (
-        "Audit each item. For each field key, return {established: true|false}.\n\n"
-        "ITEMS:\n" + "\n".join(blocks)
+    return "Audit each item. For each field key, return {established: true|false}.\n\nITEMS:\n" + "\n".join(
+        blocks
     )
 
 

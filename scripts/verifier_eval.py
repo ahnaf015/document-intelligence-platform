@@ -61,8 +61,10 @@ def main() -> int:
 
     provider = build_provider(args.provider, settings, model=args.model)
     verifier = Verifier(provider, cache=ResponseCache(settings.cache_dir))
-    print(f"Auditing {sum(len(v) for v in by_contract.values())} present clause predictions "
-          f"across {len(by_contract)} contracts with {provider.model}...")
+    print(
+        f"Auditing {sum(len(v) for v in by_contract.values())} present clause predictions "
+        f"across {len(by_contract)} contracts with {provider.model}..."
+    )
 
     tp = fp = tp_rejected = fp_caught = 0
     examples: list[str] = []

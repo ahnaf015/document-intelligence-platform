@@ -70,8 +70,9 @@ def _title(contract_id: str, extracted_name: str | None) -> str:
     return contract_id.split("_")[0].replace("-", " ").title()
 
 
-def _verdict(ft: FieldType, gold_present: bool, gold_val: str | None, pred_present: bool,
-             pred_val: str | None) -> str:
+def _verdict(
+    ft: FieldType, gold_present: bool, gold_val: str | None, pred_present: bool, pred_val: str | None
+) -> str:
     """How the model's answer compares to the expert label, for one field."""
     if gold_present and pred_present:
         if ft is FieldType.CLAUSE_PRESENCE or values_match(ft, gold_val, pred_val):
@@ -107,8 +108,14 @@ def _dashboard(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
     fs = con.execute("select macro_f1 from runs where run_id = ?", [_FEWSHOT_RUN]).fetchone()
 
     per_field = [
-        {"name": r[0], "type": r[1], "f1": round(r[2], 3), "precision": round(r[3], 3),
-         "recall": round(r[4], 3), "support": r[5]}
+        {
+            "name": r[0],
+            "type": r[1],
+            "f1": round(r[2], 3),
+            "precision": round(r[3], 3),
+            "recall": round(r[4], 3),
+            "support": r[5],
+        }
         for r in con.execute(
             "select field_name, field_type, f1, precision, recall, support from scores "
             "where run_id = ? and field_name <> 'Overall (macro)' order by f1 desc",
@@ -122,19 +129,26 @@ def _dashboard(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
             "select macro_f1, total_cost_usd, n_contracts from runs where run_id = ?", [run_id]
         ).fetchone()
         if r:
-            curve.append({"model": label, "f1": round(r[0], 3),
-                          "cost": round(r[1] / max(r[2], 1), 4), "pick": is_pick})
+            curve.append(
+                {"model": label, "f1": round(r[0], 3), "cost": round(r[1] / max(r[2], 1), 4), "pick": is_pick}
+            )
 
     return {
         "headline": {
             "model": _MODEL,
-            "f1": round(o[0], 3), "ci_lo": 0.694, "ci_hi": 0.770,
-            "precision": round(o[1], 3), "recall": round(o[2], 3),
+            "f1": round(o[0], 3),
+            "ci_lo": 0.694,
+            "ci_hi": 0.770,
+            "precision": round(o[1], 3),
+            "recall": round(o[2], 3),
             "hallucination": round(o[3], 3),
-            "ungrounded": _UNGROUNDED[0], "ungrounded_of": _UNGROUNDED[1],
-            "cost": round(o[4] / max(o[5], 1), 4), "n_test": o[5],
+            "ungrounded": _UNGROUNDED[0],
+            "ungrounded_of": _UNGROUNDED[1],
+            "cost": round(o[4] / max(o[5], 1), 4),
+            "n_test": o[5],
             "fewshot_f1": round(fs[0], 3) if fs else None,
-            "fewshot_ungrounded": _FEWSHOT_UNGROUNDED[0], "fewshot_ungrounded_of": _FEWSHOT_UNGROUNDED[1],
+            "fewshot_ungrounded": _FEWSHOT_UNGROUNDED[0],
+            "fewshot_ungrounded_of": _FEWSHOT_UNGROUNDED[1],
         },
         "per_field": per_field,
         "cost_curve": curve,
@@ -171,22 +185,38 @@ def main() -> int:
             verdict = _verdict(f.field_type, g.present, g.raw_value, fp.present, fp.value)
             if verdict in ("correct", "correct_absent"):
                 n_correct += 1
-            fields.append({
-                "key": f.key, "name": f.name, "type": f.field_type.value,
-                "present": fp.present, "value": fp.value, "evidence_quote": fp.evidence_quote,
-                "grounded": grounded.get(f.key) if fp.present else None,
-                "confidence": round(fp.confidence, 2),
-                "gold_present": g.present, "gold_value": g.raw_value, "verdict": verdict,
-            })
+            fields.append(
+                {
+                    "key": f.key,
+                    "name": f.name,
+                    "type": f.field_type.value,
+                    "present": fp.present,
+                    "value": fp.value,
+                    "evidence_quote": fp.evidence_quote,
+                    "grounded": grounded.get(f.key) if fp.present else None,
+                    "confidence": round(fp.confidence, 2),
+                    "gold_present": g.present,
+                    "gold_value": g.raw_value,
+                    "verdict": verdict,
+                }
+            )
 
         n_present = sum(1 for x in fields if x["present"])
-        samples.append({
-            "contract_id": cid, "title": title, "char_count": len(text), "text": text,
-            "cost_usd": round(outcome.result.cost_usd, 4), "model": _MODEL,
-            "n_fields": len(fields), "n_present": n_present,
-            "n_grounded": sum(1 for x in fields if x["grounded"] is True),
-            "n_correct": n_correct, "fields": fields,
-        })
+        samples.append(
+            {
+                "contract_id": cid,
+                "title": title,
+                "char_count": len(text),
+                "text": text,
+                "cost_usd": round(outcome.result.cost_usd, 4),
+                "model": _MODEL,
+                "n_fields": len(fields),
+                "n_present": n_present,
+                "n_grounded": sum(1 for x in fields if x["grounded"] is True),
+                "n_correct": n_correct,
+                "fields": fields,
+            }
+        )
         print(f"  {cid[:46]:<46} present {n_present:>2}  agree {n_correct:>2}/{len(fields)}")
 
     con = duckdb.connect(str(settings.db_path), read_only=True)
@@ -197,9 +227,12 @@ def main() -> int:
     (_DATA / "dashboard.json").write_text(json.dumps(dashboard, indent=2), encoding="utf-8")
     (_DATA / "samples.json").write_text(
         json.dumps(
-            {"model": _MODEL, "n_samples": len(samples),
-             "source": "CUAD (Atticus Project, CC BY 4.0), dev split; precomputed, no live model calls.",
-             "samples": samples},
+            {
+                "model": _MODEL,
+                "n_samples": len(samples),
+                "source": "CUAD (Atticus Project, CC BY 4.0), dev split; precomputed, no live model calls.",
+                "samples": samples,
+            },
             indent=2,
         ),
         encoding="utf-8",

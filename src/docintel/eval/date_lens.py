@@ -65,11 +65,7 @@ def date_field_result(rows: list[DateRow]) -> DateFieldResult:
     halluc_strict = halluc_forgiving = 0
 
     for gold_present, gold_value, pred_present, pred_value in rows:
-        matched = (
-            pred_present
-            and gold_present
-            and values_match(FieldType.DATE, gold_value, pred_value)
-        )
+        matched = pred_present and gold_present and values_match(FieldType.DATE, gold_value, pred_value)
         tp += int(matched)
         wrong = gold_present and pred_present and not matched
         fn += int((gold_present and not pred_present) or wrong)

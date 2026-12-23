@@ -199,8 +199,10 @@ def main() -> int:
         if args.glossary_scope == "clause":
             gloss_fields = tuple(f for f in TARGET_FIELDS if f.field_type is FieldType.CLAUSE_PRESENCE)
         glossary_block = build_glossary_block(gloss_fields)
-        print(f"Glossary: contract-vocabulary block injected (scope={args.glossary_scope}, "
-              f"{len(gloss_fields)} fields).")
+        print(
+            f"Glossary: contract-vocabulary block injected (scope={args.glossary_scope}, "
+            f"{len(gloss_fields)} fields)."
+        )
     validator = Validator(mode)
     repairer = Repairer(provider, cache=cache, tracer=tracer) if mode is GroundingMode.REPAIR else None
     extractor = Extractor(
@@ -236,8 +238,7 @@ def main() -> int:
     if args.glossary:
         glossary_tag = "-glossary" + (f"-{args.glossary_scope}" if args.glossary_scope != "all" else "")
     run_id = (
-        f"{args.provider}-{label}-{args.split}"
-        f"{grounding_tag}{prompt_tag}{fewshot_tag}{glossary_tag}-{stamp}"
+        f"{args.provider}-{label}-{args.split}{grounding_tag}{prompt_tag}{fewshot_tag}{glossary_tag}-{stamp}"
     )
 
     o = report.overall

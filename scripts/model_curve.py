@@ -70,9 +70,7 @@ def _chart(rows: list[tuple], out: Path) -> None:
     ax.set_title("Model cost / quality curve — the knee is Haiku", fontweight="bold")
     ax.grid(True, which="both", alpha=0.25)
     ax.set_axisbelow(True)
-    handles = [
-        plt.Line2D([], [], marker="o", linestyle="", color=c, label=p) for p, c in colors.items()
-    ]
+    handles = [plt.Line2D([], [], marker="o", linestyle="", color=c, label=p) for p, c in colors.items()]
     ax.legend(handles=handles, title="provider")
     fig.tight_layout()
     fig.savefig(out, dpi=140)

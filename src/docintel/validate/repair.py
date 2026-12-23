@@ -120,9 +120,7 @@ class Repairer:
             quote = ans.get("evidence_quote")
             score = grounding_score(quote, source_norm, source_tokens)
             if score >= self._min:
-                new_fields[k] = FieldPrediction(
-                    present=True, value=ans.get("value"), evidence_quote=quote
-                )
+                new_fields[k] = FieldPrediction(present=True, value=ans.get("value"), evidence_quote=quote)
                 stats.n_recovered += 1
             else:
                 new_fields[k] = FieldPrediction(

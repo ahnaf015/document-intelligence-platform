@@ -35,8 +35,10 @@ def main() -> int:
     pool = [index[c] for c in load_split("pool") if c in index and index[c].has_text]
     exemplars = mine_exemplars(pool)
     block = build_examples_block(exemplars)
-    print(f"Mined {len(exemplars)} exemplars from {len(pool)} pool contracts "
-          f"(~{len(block)} chars added to each prompt).")
+    print(
+        f"Mined {len(exemplars)} exemplars from {len(pool)} pool contracts "
+        f"(~{len(block)} chars added to each prompt)."
+    )
 
     ids = [c for c in load_split(args.split) if c in index and index[c].has_text]
     gold = build_gold_set([index[c] for c in ids])
@@ -49,14 +51,18 @@ def main() -> int:
     report = score(run.predictions, gold)
 
     o = report.overall
-    print(f"\nFEW-SHOT  macro-F1 {o.macro_f1:.3f}  P {o.macro_precision:.3f}  R {o.macro_recall:.3f}  "
-          f"halluc {o.mean_hallucination_rate:.1%}  cost ${run.total_cost_usd:.3f}")
+    print(
+        f"\nFEW-SHOT  macro-F1 {o.macro_f1:.3f}  P {o.macro_precision:.3f}  R {o.macro_recall:.3f}  "
+        f"halluc {o.mean_hallucination_rate:.1%}  cost ${run.total_cost_usd:.3f}"
+    )
     print("\n(compare to the zero-shot baseline in docs/results.md)\n")
     print("| field | type | support | P | R | F1 |")
     print("|---|---|--:|--:|--:|--:|")
     for fs in report.per_field.values():
-        print(f"| {fs.name} | {fs.field_type} | {fs.support} | {fs.precision:.2f} | "
-              f"{fs.recall:.2f} | {fs.f1:.2f} |")
+        print(
+            f"| {fs.name} | {fs.field_type} | {fs.support} | {fs.precision:.2f} | "
+            f"{fs.recall:.2f} | {fs.f1:.2f} |"
+        )
     return 0
 
 

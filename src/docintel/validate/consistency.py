@@ -53,8 +53,6 @@ def check_consistency(values: Mapping[str, str | None]) -> list[Violation]:
     for key in ("renewal_term", "notice_to_terminate_renewal"):
         days = norm.normalize_duration(values.get(key))
         if isinstance(days, int) and (days <= 0 or days > _MAX_PLAUSIBLE_DAYS):
-            violations.append(
-                Violation(rule="implausible_duration", fields=(key,), detail=f"{days} days")
-            )
+            violations.append(Violation(rule="implausible_duration", fields=(key,), detail=f"{days} days"))
 
     return violations

@@ -59,9 +59,7 @@ def build_examples_block(exemplars: list[Exemplar]) -> str:
     """Render the exemplars as an illustrative block (clearly marked as NOT the contract under extraction)."""
     if not exemplars:
         return ""
-    lines = [
-        f'- {e.spec.key} ({e.spec.name}): a passage like "{e.span}" → {e.answer}' for e in exemplars
-    ]
+    lines = [f'- {e.spec.key} ({e.spec.name}): a passage like "{e.span}" → {e.answer}' for e in exemplars]
     return (
         "EXAMPLES — illustrative passages from OTHER contracts (not the one below); use only to recognise "
         "what each field looks like:\n" + "\n".join(lines)
